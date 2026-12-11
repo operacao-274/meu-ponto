@@ -23,6 +23,6 @@ await step('criar ajudante e logar',async()=>{await p.click('.cfg');await p.clic
 await step('backup',async()=>{const [d]=await Promise.all([p.waitForEvent('download'),p.evaluate(()=>{closeM();config()}).then(()=>p.click('text=Baixar backup'))]);if(!d.suggestedFilename().startsWith('meu-ponto-'+LOJA))throw Error(d.suggestedFilename())});
 await step('trocar PIN',async()=>{await p.evaluate(()=>{closeM();trocarPin()});await p.fill('#pa','1111');await p.fill('#pnv','3333');await p.click('.sheet button.full');await p.waitForTimeout(800)});
 await step('sair e entrar como ajudante',async()=>{await p.evaluate(()=>sair());await p.fill('#lUser','maria');await p.fill('#lPin','2222');await p.click('#lBtn');await p.waitForTimeout(1500);if(await p.evaluate(()=>souDono()))throw Error('papel');if(await p.$('text=Editar'))throw Error('vendedor vê editar')});
-await step('visualização computador',async()=>{await p.setViewportSize({width:1366,height:800});await p.evaluate(()=>setVisao('desk'));await p.screenshot({path:'/tmp/e2e-desk.png'})});
+await step('visualização computador',async()=>{await p.setViewportSize({width:1366,height:800});await p.screenshot({path:'/tmp/e2e-desk.png'})});
 await step('login com PIN novo do dono',async()=>{await p.evaluate(()=>sair());await p.fill('#lUser','dono');await p.fill('#lPin','3333');await p.click('#lBtn');await p.waitForSelector('.pd')});
 console.log(ok.join('\n'));console.log('ERROS:',JSON.stringify(errs));await b.close();
