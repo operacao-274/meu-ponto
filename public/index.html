@@ -7,6 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Meu Ponto</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--azul:#0B6FB3;--azul2:#095a92;--verde:#4CAF50;--verde2:#2e7d32;--areia:#F5E6C8;--fundo:#F4F7FA;--prof:#0F2B46;--mute:#64748b;--line:#e3e9f0;--red:#d93838;--amber:#f2a516}
@@ -213,6 +216,7 @@ body.v-tab .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:
   <button data-p="vender"><svg class="i"><use href="#i-cart"/></svg>Vender</button>
   <button data-p="estoque"><svg class="i"><use href="#i-box"/></svg>Estoque<span class="dot hide" id="nlow"></span></button>
   <button data-p="gastos"><svg class="i"><use href="#i-wallet"/></svg>Gastos</button>
+  <button data-p="fiado"><svg class="i"><use href="#i-book"/></svg>Fiado<span class="dot hide" id="nfiado"></span></button>
   <button data-p="resumo"><svg class="i"><use href="#i-chart"/></svg>Resumo</button>
 </nav>
 <div id="modal"></div>
@@ -220,6 +224,7 @@ body.v-tab .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:
  <symbol id="i-cart" viewBox="0 0 24 24"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h3l2.7 12.4a2 2 0 0 0 2 1.6h9.7a2 2 0 0 0 2-1.6L23 6H6"/></symbol>
  <symbol id="i-box" viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></symbol>
  <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+ <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 19.5V5a2 2 0 0 1 2-2h14v16H6.5A2.5 2.5 0 0 0 4 21.5 2.5 2.5 0 0 0 6.5 24H20"/><path d="M9 8h7M9 12h5"/></symbol>
  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v18h18M18 17V9M13 17V5M8 17v-3"/></symbol>
  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></symbol>
  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
@@ -231,7 +236,7 @@ body.v-tab .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:
  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/></symbol>
 </svg>
 <script>
-const LOGO_SVG=(s=40)=>`<svg width="${s}" height="${s}" viewBox="0 0 64 64"><path d="M32 4a24 24 0 0 0-24 24c0 14 14 26 22 32" fill="none" stroke="#0B6FB3" stroke-width="5" stroke-linecap="round"/><path d="M32 4a24 24 0 0 1 24 24c0 6-3 12-7 17" fill="none" stroke="#0F2B46" stroke-width="5" stroke-linecap="round"/><path d="M15 22c1-6 8-10 17-10s16 4 17 10z" fill="#4CAF50"/><path d="M24 22c0-5 3-10 8-10s8 5 8 10z" fill="#F5E6C8"/><path d="M29 22c0-5 1-10 3-10s3 5 3 10z" fill="#4CAF50"/><path d="M18 30h28a14 13 0 0 1-28 0z" fill="#3d9a40"/><path d="M18 30h28" stroke="#F5E6C8" stroke-width="3"/><path d="M38 30l5-10h4" fill="none" stroke="#0F2B46" stroke-width="2.5" stroke-linecap="round"/><path d="M12 54c8-6 16 4 24-2s14-4 18-2" fill="none" stroke="#0B6FB3" stroke-width="4" stroke-linecap="round"/></svg>`;
+const LOGO_SVG=(s=40)=>`<svg width="${s}" height="${s}" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#fff"/><g transform="translate(4 3) scale(.875)"><path d="M32 4a24 24 0 0 0-24 24c0 14 14 26 22 32" fill="none" stroke="#0B6FB3" stroke-width="5" stroke-linecap="round"/><path d="M32 4a24 24 0 0 1 24 24c0 6-3 12-7 17" fill="none" stroke="#0F2B46" stroke-width="5" stroke-linecap="round"/><rect x="25" y="13" width="14" height="7" rx="1.5" fill="#F5E6C8" stroke="#0F2B46" stroke-width="1.6"/><path d="M29 16.5h6" stroke="#0F2B46" stroke-width="1.6" stroke-linecap="round"/><path d="M19 22h26l2 12H17z" fill="#4CAF50"/><g fill="#F5E6C8"><rect x="22" y="25" width="4" height="2.4" rx=".6"/><rect x="28" y="25" width="4" height="2.4" rx=".6"/><rect x="34" y="25" width="4" height="2.4" rx=".6"/><rect x="21.5" y="29.5" width="4" height="2.4" rx=".6"/><rect x="27.5" y="29.5" width="4" height="2.4" rx=".6"/><rect x="33.5" y="29.5" width="4" height="2.4" rx=".6"/></g><rect x="39.5" y="24.5" width="3.5" height="7.5" rx="1" fill="#0F2B46"/><rect x="15" y="34" width="34" height="9" rx="2" fill="#3d9a40"/><rect x="27" y="37" width="10" height="2.4" rx="1.2" fill="#F5E6C8"/><path d="M12 54c8-6 16 4 24-2s14-4 18-2" fill="none" stroke="#0B6FB3" stroke-width="4" stroke-linecap="round"/></g></svg>`;
 const LOGO=(s=40)=>`<img src="/logo.png" alt="Meu Ponto" width="${s}" height="${s}" style="object-fit:contain;display:block;border-radius:${Math.round(s/5)}px" onerror="this.outerHTML=LOGO_SVG(${s})">`;
 document.getElementById('logoBig').innerHTML=LOGO(110);document.getElementById('slogo').innerHTML=LOGO(32);
 const $=id=>document.getElementById(id);
@@ -264,7 +269,7 @@ async function api(method,path,body){
   if(!r.ok){const er=new Error(j.erro||'Erro '+r.status);er.status=r.status;er.codigo=j.codigo;throw er}
   return j;
 }
-async function atualizar(){try{D=await api('GET','/bootstrap');salvar()}catch(e){if(!e.offline)console.warn(e)}render()}
+async function atualizar(){try{D=await api('GET','/bootstrap');try{D.fiados=await api('GET','/fiados')}catch(_){}salvar()}catch(e){if(!e.offline)console.warn(e)}render()}
 async function sincronizar(){
   if(sincronizando||!token)return;sincronizando=true;
   try{
@@ -321,9 +326,10 @@ function render(){
  if(!D||!token)return;
  document.querySelectorAll('nav button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p===page));
  const low=D.produtos.filter(p=>estoqueVisivel(p)<=p.estoque_min).length;$('nlow').textContent=low;$('nlow').classList.toggle('hide',!low);
- const fn={vender:pgVender,estoque:pgEstoque,gastos:pgGastos,resumo:pgResumo}[page];
+ const fn={vender:pgVender,estoque:pgEstoque,gastos:pgGastos,resumo:pgResumo,fiado:pgFiado}[page];
  $('page').innerHTML=fn();drawBar();
- if(page==='resumo')carregarResumo();if(page==='gastos')carregarGastos();if(page==='estoque')carregarMovs();
+ if(page==='resumo')carregarResumo();if(page==='gastos')carregarGastos();if(page==='estoque')carregarMovs();if(page==='fiado')carregarFiado();
+ const nf=(D.fiados?.fiados||[]).length;$('nfiado').textContent=nf;$('nfiado').classList.toggle('hide',!nf);
 }
 function cartInfo(){let n=0,t=0;for(const id in cart){const p=P(id);if(!p){delete cart[id];continue}n+=cart[id];t+=cart[id]*p.preco}return{n,t:Math.round(t*100)/100}}
 function pgVender(){const h=hojeLocal();
@@ -443,6 +449,16 @@ function htmlResumo(s,vendas){const mx=Math.max(1,...s.por_produto.map(o=>o.valo
  ${s.gastos_por_categoria.length?`<h3 class="sec">Gastos por tipo</h3><div class="card" style="padding:6px 0">${s.gastos_por_categoria.map(g=>`<div class="hb"><div class="l"><span>${(GASTOS.find(x=>x[1]===g.categoria)||['📦'])[0]} ${esc(g.categoria)}</span><span>${R(g.valor)}</span></div></div>`).join('')}</div>`:''}
  ${fiados.length?`<h3 class="sec">Ficaram devendo <small>${R(D.fiados.total)}</small></h3><div class="card">${fiados.map(m=>`<div class="row"><span class="ic" style="background:#fff3dc">📒</span><div class="x"><b>${esc(m.cliente)}</b><small>${dia(m.criado_em)} · ${m.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')}</small></div><div class="v">${R(m.total)}</div><button class="btn sm verde" onclick="receber('${m.id}')">Pagou</button></div>`).join('')}</div>`:''}
  <h3 class="sec">Vendas do período</h3><div class="card">${vendas.length?vendas.map(vendaRow).join(''):`<div class="empty"><span class="e">🏖️</span>Sem vendas no período</div>`}</div>`}
+function pgFiado(){return topo('Fiado','Quem ficou devendo e quanto falta receber.')+`<div class="wrap">
+ <div style="margin-top:-40px;position:relative;z-index:2" class="card"><div class="row"><span class="ic" style="background:#fff3dc">📒</span><div class="x"><b>Vender fiado</b><small>Na tela de venda, escolha 📒 Fiado e coloque o nome.</small></div><button class="btn sm" onclick="page='vender';render()">Vender</button></div></div>
+ <div id="fia"><div class="load">Carregando…</div></div></div>`}
+async function carregarFiado(){try{D.fiados=await api('GET','/fiados');salvar()}catch(e){}if(page!=='fiado'||!$('fia'))return;$('fia').innerHTML=htmlFiado()}
+function htmlFiado(){const fs=D.fiados?.fiados||[];const pend=pendentes('venda').filter(f=>f.body.pagamento==='fiado');
+ if(!fs.length&&!pend.length)return`<div class="card" style="margin-top:14px"><div class="empty"><span class="e">🎉</span>Ninguém devendo agora</div></div>`;
+ const g={};for(const m of fs){(g[m.cliente]=g[m.cliente]||[]).push(m)}
+ return`<div class="stats" style="margin-top:12px"><div class="st"><span>A receber</span><b style="color:#b45309">${R(D.fiados.total)}</b><small>${fs.length} venda(s) em aberto</small></div><div class="st"><span>Pessoas</span><b>${Object.keys(g).length}</b><small>devendo</small></div></div>
+ ${pend.length?`<div class="aviso">⏳ ${pend.length} fiado(s) ainda não enviados aparecem aqui quando conectar.</div>`:''}
+ ${Object.entries(g).sort((a,b)=>b[1].reduce((x,m)=>x+m.total,0)-a[1].reduce((x,m)=>x+m.total,0)).map(([cli,ms])=>`<h3 class="sec">${esc(cli)} <small>${R(ms.reduce((x,m)=>x+m.total,0))}</small></h3><div class="card">${ms.map(m=>`<div class="row"><span class="ic" style="background:#fff3dc">📒</span><div class="x"><b>${m.itens.map(i=>i.qtd+'× '+esc(i.nome)).join(', ')}</b><small>${dia(m.criado_em)} · ${hora(m.criado_em)}</small></div><div class="v">${R(m.total)}</div><button class="btn sm verde" onclick="receber('${m.id}')">Pagou</button></div>`).join('')}</div>`).join('')}`}
 function receber(id){const m=D.fiados.fiados.find(x=>x.id===id);sheet(`<h2>${esc(m.cliente)} pagou?</h2><p class="sub">${R(m.total)} do dia ${dia(m.criado_em)}</p>
  <div class="pays" style="margin-top:16px">${['dinheiro','pix','cartao'].map(k=>`<button class="pay" onclick="acao(this,async()=>{await api('POST','/vendas/${id}/receber',{via:'${k}'});closeM();await atualizar();toast('Fiado recebido')})"><span class="pe">${PAYS[k].e}</span>${PAYS[k].n}</button>`).join('')}</div>`)}
 function config(){const dono=souDono();
@@ -515,6 +531,14 @@ function numerosPorExtenso(txt){// "vinte e cinco" -> "25", "meia duzia" -> "6",
   if(p==='e'&&acc!==null&&w[i+1]in NUM){continue}
   flush();out.push(p)}
  flush();return out.join(' ')}
+function lev(a,b){const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(d[j]+1,d[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return d[b.length]}
+function corrigirProdutos(t){// "10 cucos" -> "10 cocos", "10 poupas" -> "10 polpas" (só logo depois de um número)
+ const dic=[...new Set(D.produtos.flatMap(p=>semAcento(p.nome).split(/\s+/)).filter(w=>w.length>=3&&!['de','do','da','com'].includes(w)))];
+ const w=t.split(' ');for(let i=0;i<w.length;i++){let k=i-1;while(k>=0&&/^(de|x)$/.test(w[k]))k--;if(k<0||!/^\d+$/.test(w[k]))continue;
+  const tok=w[i];if(!/^[a-z]{3,}$/.test(tok)||dic.some(d=>tok===d||tok===d+'s'))continue;const base=tok.replace(/s$/,'');
+  let best=null,bd=9;for(const d of dic){if(d[0]!==base[0]&&!(d[0]==='a'&&base[0]==='h'))continue;const x=lev(base,d);if(x<bd){bd=x;best=d}}
+  if(best&&bd<=(best.length>=5?2:1))w[i]=best+(tok.endsWith('s')?'s':'')}
+ return w.join(' ')}
 function acharProdutos(trecho){// devolve [{p,qtd}] e o texto que sobrou (sem os produtos)
  let txt=' '+trecho+' ';const achados=[];const escRe=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  const ps=D.produtos.map(p=>({p,w:semAcento(p.nome).split(/\s+/).filter(Boolean)})).sort((a,b)=>b.w.length-a.w.length);
@@ -526,15 +550,21 @@ function acharProdutos(trecho){// devolve [{p,qtd}] e o texto que sobrou (sem os
 const PAG_VOZ=[[/\bpix\b/,'pix'],[/\b(cartao|credito|debito|maquininha)\b/,'cartao'],[/\b(fiado|pendurad|ficou devendo|vai pagar depois)/,'fiado'],[/\b(dinheiro|especie|nota)\b/,'dinheiro']];
 const CAT_VOZ=[[/\bgelo\b/,'Gelo'],[/\b(transporte|uber|onibus|gasolina|combustivel|moto|passagem|corrida)\b/,'Transporte'],[/\b(copo|canudo|sacola|guardanapo)/,'Copos e canudos'],[/\b(guarda|cadeira|aluguel|ponto|barraca)\b/,'Ponto / guarda-sol'],[/\b(almoco|comida|lanche|janta|cafe|agua pra mim|alimentacao)\b/,'Alimentação'],[/\bcoco\b/,'Compra de coco']];
 function interpretarFala(fala){
- const t=numerosPorExtenso(semAcento(fala)).replace(/[!?;]/g,'.').replace(/(\d)\.(?!\d)/g,'$1 .');
- const partes=t.split(/(?=\b(?:vendi|vendeu|vendemos|vende|gastei|gastou|gastamos|paguei|pagou|comprei|comprou|compramos|repus|repor|repondo|chegou|chegaram)\b)|\.(?!\d)|,(?!\d)/).map(s=>s.trim()).filter(Boolean);
- const acoes=[];let ultimoVerbo='venda';
+ // o reconhecimento de voz coloca pontos e vírgulas no meio ("10. polpas"): tudo vira espaço, menos decimal (12,50)
+ let t=semAcento(fala).replace(/(\d)[.,](\d)/g,'$1#$2').replace(/[.,!?;:]+/g,' ').replace(/#/g,',').replace(/\s+/g,' ').trim();
+ t=corrigirProdutos(numerosPorExtenso(t));
+ const PAGRE='(?:no |na |em |de |com )?(?:pix|cartao|credito|debito|maquininha|dinheiro|especie|fiado(?: (?:pro|pra|para)(?: o| a)? (?:(?:seu|dona|sr|sra) [a-z]+|(?!(?:seu|dona|sr|sra)\\b)[a-z]+))?)';
+ const partes=t.split(/(?=\b(?:vendi|vendeu|vendemos|vende|gastei|gastou|gastamos|paguei|pagou|comprei|comprou|compramos|repus|repor|repondo|chegou|chegaram)\b)/)
+  .flatMap(c=>c.split(new RegExp('(?<=\\b'+PAGRE+'\\b)(?!\\s+(?:pro|pra|para)\\b)'))).map(s=>s.trim().replace(/^e\b\s*/,'')).filter(Boolean);
+ const acoes=[];let ultimoVerbo='venda',pagPend=null;
  for(const parte of partes){
   let tipo=/^(gast|pagu|pago)/.test(parte)?'gasto':/^(compr|repus|repor|repondo|chegou|chegaram)/.test(parte)?'repor':/^vend/.test(parte)?'venda':ultimoVerbo;ultimoVerbo=tipo;
   const {achados,resto}=acharProdutos(parte);
   const valores=[...resto.matchAll(/(\d+(?:\.\d+)?)\s*(?:reais|real|conto|pila)?/g)].map(m=>+m[1]);
-  if(tipo==='venda'&&achados.length){let pag='dinheiro';for(const [re,k] of PAG_VOZ)if(re.test(parte)){pag=k;break}
-   let cliente='';if(pag==='fiado'){const m=parte.match(/(?:pro|pra|para o|para a|para|do|da|o|a)\s+((?:seu|dona|sr|sra)?\s*[a-z]+)\s*(?:ficou|vai|fiado|$)/);if(m&&!/^(fiado|pix|dinheiro)$/.test(m[1].trim()))cliente=m[1].trim().replace(/\b\w/g,c=>c.toUpperCase())}
+  let pagF=null;for(const [re,k] of PAG_VOZ)if(re.test(parte)){pagF=k;break}
+  if(tipo==='venda'&&!achados.length&&pagF){pagPend=pagF;continue}
+  if(tipo==='venda'&&achados.length){const pag=pagF||pagPend||'dinheiro';pagPend=null;
+   let cliente='';if(pag==='fiado'){const m=parte.match(/(?:pro|pra|para o|para a|para|do|da|o|a)\s+((?:seu|dona|sr|sra)?\s*[a-z]+)\s*(?:ficou|vai|fiado|$)/);if(m&&!/^(fiado|pix|dinheiro)$/.test(m[1].trim())){const orig=fala.split(/[^\p{L}]+/u);cliente=m[1].trim().split(/\s+/).map(x=>{const o=orig.find(y=>semAcento(y)===x)||x;return o[0].toUpperCase()+o.slice(1).toLowerCase()}).join(' ')}}
    acoes.push({tipo:'venda',itens:achados.map(a=>({produto_id:a.p.id,qtd:a.qtd})),pagamento:pag,cliente,ok:true})}
   else if(tipo==='repor'&&achados.length){for(const a of achados)acoes.push({tipo:'repor',produto_id:a.p.id,qtd:a.qtd,valor:achados.length===1&&valores.length?valores[valores.length-1]:0,ok:true})}
   else if((tipo==='gasto'||tipo==='repor')&&valores.length){let cat='Outros';for(const [re,c] of CAT_VOZ)if(re.test(parte)){cat=c;break}
