@@ -1,0 +1,12 @@
+{
+  "name": "meu-ponto",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "22.x" },
+  "scripts": {
+    "test": "node --test --test-force-exit tests/*.test.js"
+  },
+  "dependencies": {
+    "pg": "8.13.1"
+  }
+}
