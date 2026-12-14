@@ -467,8 +467,17 @@ function config(){const dono=souDono();
  ${dono?`<label class="f">Nome do negócio<input id="cn" value="${esc(D.loja.nome)}"></label><label class="f">Seu ponto<input id="cp" value="${esc(D.loja.ponto)}" placeholder="Ex.: Praia de Itapuã, posto 3"></label>
  <button class="btn full" onclick="acao(this,async()=>{await api('PATCH','/loja',{nome:$('cn').value,ponto:$('cp').value});closeM();await atualizar();toast('Salvo')})">${ic('check')}Salvar</button>`:''}
  <button class="btn out" onclick="trocarPin()">🔑 Trocar meu PIN</button>
- ${dono?`<button class="btn out" onclick="equipe()">👥 Ajudantes / vendedores</button><button class="btn out" onclick="exportar()">📊 Exportar (Excel / PDF)</button><button class="btn out" onclick="acao(this,baixarBackup)">💾 Baixar backup completo</button>`:''}
+ ${dono?`<button class="btn out" onclick="precos()">💲 Preços e custos dos produtos</button><button class="btn out" onclick="equipe()">👥 Ajudantes / vendedores</button><button class="btn out" onclick="exportar()">📊 Exportar (Excel / PDF)</button><button class="btn out" onclick="acao(this,baixarBackup)">💾 Baixar backup completo</button>`:''}
  <button class="btn out" style="color:var(--red)" onclick="sair()">Sair</button></div>`)}
+function precos(){const f=v=>String(v??'').replace('.',',');
+ sheet(`<h2>💲 Preços e custos</h2><p class="sub">Toque no valor para mudar. O lucro é calculado com esses números.</p>
+ <div class="card" style="margin-top:14px">${D.produtos.map(p=>`<div class="row" style="flex-wrap:wrap;gap:8px"><span class="ic" style="background:var(--areia)">${esc(p.emoji)}</span><div class="x" style="min-width:110px"><b>${esc(p.nome)}</b><small>lucro por unidade: ${R(p.preco-p.custo)}</small></div>
+  <label class="f" style="width:96px">Vende por<input data-pid="${p.id}" data-k="preco" inputmode="decimal" value="${f(p.preco)}"></label><label class="f" style="width:96px">Custa<input data-pid="${p.id}" data-k="custo" inputmode="decimal" value="${f(p.custo)}"></label></div>`).join('')}</div>
+ <div class="g" style="margin-top:14px"><button class="btn full" onclick="acao(this,salvarPrecos)">${ic('check')}Salvar preços e custos</button>
+ <button class="btn out" onclick="editP(null)">➕ Adicionar produto</button></div>`)}
+async function salvarPrecos(){const m={};document.querySelectorAll('[data-pid]').forEach(i=>{(m[i.dataset.pid]=m[i.dataset.pid]||{})[i.dataset.k]=num(i.value)});
+ let n=0;for(const [id,b] of Object.entries(m)){const p=P(id);if(p&&(b.preco!==p.preco||b.custo!==p.custo)){await api('PATCH','/produtos/'+id,b);n++}}
+ closeM();await atualizar();toast(n?n+' produto(s) atualizados':'Nada mudou')}
 function trocarPin(){sheet(`<h2>Trocar PIN</h2><div class="g" style="margin-top:16px"><label class="f">PIN atual<input id="pa" type="password" inputmode="numeric" maxlength="8"></label><label class="f">Novo PIN (4 a 8 números)<input id="pnv" type="password" inputmode="numeric" maxlength="8"></label>
  <button class="btn full" onclick="acao(this,async()=>{await api('POST','/me/pin',{pin_atual:$('pa').value,pin_novo:$('pnv').value});closeM();toast('PIN trocado')})">${ic('check')}Trocar</button></div>`)}
 async function equipe(){sheet('<div class="load">Carregando…</div>');try{const us=await api('GET','/usuarios');
