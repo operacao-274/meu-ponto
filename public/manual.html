@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F2B46">
+<title>Como usar o Meu Ponto</title>
+<meta name="description" content="Passo a passo do Meu Ponto: toque na tela e aprenda fazendo.">
+<meta property="og:title" content="Como usar o Meu Ponto"><meta property="og:description" content="Toque na tela e aprenda fazendo.">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--azul:#0B6FB3;--verde:#2e7d32;--verde1:#4CAF50;--areia:#F5E6C8;--fundo:#F4F7FA;--prof:#0F2B46;--mute:#566478;--line:#dfe7ef}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--fundo);color:var(--prof);font:17px/1.45 Nunito,system-ui,sans-serif}
+h1,h2,h3{font-family:Montserrat,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.15;margin:0}
+button{font:inherit;color:inherit;cursor:pointer}a{color:var(--azul)}
+:focus-visible{outline:3px solid #f2a516;outline-offset:2px}
+[hidden]{display:none!important}
+header{background:linear-gradient(160deg,var(--azul),var(--prof));color:#fff;padding:calc(18px + env(safe-area-inset-top)) 18px 56px;border-radius:0 0 28px 28px}
+.in{max-width:980px;margin:0 auto}
+.marca{display:flex;align-items:center;gap:10px;font:800 18px Montserrat,sans-serif}.marca img{background:#fff;border-radius:12px;padding:4px}
+.marca a{margin-left:auto;color:#fff;font:700 15px Nunito,sans-serif;text-decoration:none;background:rgba(255,255,255,.16);padding:10px 14px;border-radius:12px}
+header h1{font-size:30px;margin-top:22px}header p{margin:8px 0 0;opacity:.92;max-width:34em}
+main{padding:0 16px 48px}
+.prog{background:#fff;border-radius:18px;padding:14px 16px;margin-top:-34px;box-shadow:0 6px 20px rgba(15,43,70,.12);font-weight:700}
+.barra{height:10px;border-radius:9px;background:#e4ebf2;margin-top:8px;overflow:hidden}.barra i{display:block;height:100%;background:var(--verde1);border-radius:9px;transition:width .4s}
+h2{font-size:21px;margin:30px 0 12px}
+.lista{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}
+.aula{display:flex;align-items:center;gap:12px;text-align:left;background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px;width:100%}
+.aula .e{width:50px;height:50px;border-radius:14px;background:var(--areia);display:grid;place-items:center;font-size:25px;flex:none}
+.aula b{display:block;font:700 16px Montserrat,sans-serif}.aula small{color:var(--mute);font-size:14.5px;display:block;line-height:1.3;margin-top:2px}
+.aula .ok{margin-left:auto;flex:none;width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;color:transparent}
+.aula.feita .ok{background:var(--verde);border-color:var(--verde);color:#fff}
+.dois{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;text-align:center}
+.lugar{background:#fff;border:2px solid var(--line);border-radius:18px;padding:14px 8px}.lugar .e{font-size:32px}.lugar b{display:block;font:800 30px Montserrat,sans-serif}.lugar small{color:var(--mute);display:block;line-height:1.3}
+.seta{font-size:30px;transition:transform .5s}.seta.vai{transform:translateX(16px)}
+.sim{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bt{border:0;border-radius:14px;padding:13px 16px;font-weight:800;background:var(--azul);color:#fff;min-height:48px}
+.bt.v{background:var(--verde)}.bt.c{background:#fff;color:var(--prof);border:2px solid var(--line)}
+.diz{min-height:3em;margin:10px 0 0;font-weight:700}
+details{background:#fff;border:2px solid var(--line);border-radius:16px;margin-bottom:8px}summary{padding:14px 16px;font-weight:800;cursor:pointer}details p{margin:0;padding:0 16px 14px}
+/* aula */
+#aula{max-width:900px;margin:0 auto;padding:12px 16px calc(20px + env(safe-area-inset-bottom));min-height:100dvh}
+.cab{display:flex;align-items:center;gap:10px}.cab h2{margin:0;font-size:19px;flex:1}.cab button{border:0;background:#fff;border-radius:12px;padding:10px 14px;font-weight:800;min-height:44px}
+.pontos{display:flex;gap:4px;margin:12px 0}.pontos i{height:6px;flex:1;border-radius:6px;background:#d6e0ea}.pontos i.on{background:var(--azul)}
+.palco{display:grid;gap:14px;justify-items:center}
+.fala{background:var(--prof);color:#fff;border-radius:18px;padding:14px 16px;width:100%;max-width:460px;font-size:18px;min-height:82px}
+.fala small{display:block;font-size:14px;opacity:.85;margin-top:4px}
+.fone{position:relative;width:min(100%,calc((100dvh - 290px)*.4875),390px);min-width:230px;aspect-ratio:390/800;border-radius:30px;border:7px solid #13283d;background:#13283d;overflow:hidden;box-shadow:0 14px 34px rgba(15,43,70,.25)}
+.fone img{width:100%;height:100%;display:block;border-radius:22px}
+.fone.erro{animation:treme .3s}@keyframes treme{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.alvo{position:absolute;border:3px solid #ff9d00;border-radius:14px;background:rgba(255,176,32,.16);padding:0;animation:pulsa 1.3s infinite}
+@keyframes pulsa{0%{box-shadow:0 0 0 0 rgba(255,157,0,.75)}100%{box-shadow:0 0 0 16px rgba(255,157,0,0)}}
+.nav{display:flex;gap:10px;width:100%;max-width:460px}.nav .bt{flex:1}
+.fim{text-align:center;background:#fff;border-radius:24px;padding:34px 20px;max-width:460px;width:100%}.fim .e{font-size:58px}.fim p{color:var(--mute)}.fim .bt{width:100%;margin-top:10px}
+@media(min-width:800px){.palco{grid-template-columns:auto 1fr;align-items:center;gap:20px 40px}.fone{grid-row:1/3;width:min(390px,calc((100dvh - 130px)*.4875))}.fala{align-self:end;font-size:21px}.nav{align-self:start}.fim{grid-column:1/3;justify-self:center}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="inicio">
+<header><div class="in"><div class="marca"><img src="/logo.png" width="40" height="40" alt="">Meu Ponto<a href="/">Abrir o app</a></div>
+<h1>Aprenda tocando na tela</h1><p>Escolha uma lição e toque onde estiver piscando. É só treino: nada do que você fizer aqui mexe nas suas vendas.</p></div></header>
+<main><div class="in">
+<div class="prog"><span id="pt"></span><div class="barra"><i id="pb"></i></div></div>
+<h2>Lições</h2><div class="lista" id="lista"></div>
+<h2>Seus dois estoques</h2>
+<p style="margin:0 0 12px">O <b>depósito</b> é o seu estoque total. O <b>ponto</b> é o que está com você na praia. Experimente:</p>
+<div class="dois"><div class="lugar"><span class="e">🏠</span><small>Depósito</small><b id="sd">0</b><small>cocos</small></div><span class="seta" id="seta" aria-hidden="true">🚚</span><div class="lugar"><span class="e">⛱️</span><small>Ponto</small><b id="sp">0</b><small>cocos</small></div></div>
+<div class="sim"><button class="bt" onclick="sim('compra')">Comprar 250</button><button class="bt" onclick="sim('leva')">Levar 30</button><button class="bt v" onclick="sim('vende')">Vender 5</button><button class="bt c" onclick="sim('volta')">Voltar a sobra</button></div>
+<p class="diz" id="diz" aria-live="polite">Comece tocando em Comprar 250.</p>
+<h2>Dúvidas comuns</h2>
+<details><summary>Fiquei sem internet. E agora?</summary><p>Se o app já estiver aberto, continue vendendo. Vendas, gastos, avarias e o que você leva para o ponto ficam guardados no celular e sobem sozinhos quando o sinal voltar. Só não feche nem saia do app antes disso. Para comprar mercadoria (Repor) e mudar preços, precisa de internet.</p></details>
+<details><summary>A contagem do estoque está errada.</summary><p>Conte o que você tem, abra <b>Estoque</b>, toque em <b>Editar</b> no produto e coloque os números certos em “Tem no ponto” e “Tem no depósito”.</p></details>
+<details><summary>Lancei uma venda errada.</summary><p>Na aba <b>Vender</b>, em Últimas vendas, toque na lixeira. O estoque volta sozinho.</p></details>
+<details><summary>Como coloco o app na tela do celular?</summary><p><b>Android (Chrome):</b> abra o app, toque nos três pontinhos e em “Adicionar à tela inicial”.<br><b>iPhone (Safari):</b> toque em compartilhar e em “Adicionar à Tela de Início”.</p></details>
+<details><summary>Quero mudar minha senha.</summary><p>Engrenagem → <b>Trocar meu PIN</b>. Não passe o PIN para ninguém: para um ajudante, crie um acesso em <b>Ajudantes / vendedores</b>.</p></details>
+<details><summary>Preciso lançar cada venda na hora?</summary><p>Não. Toque em <b>Falar</b> e conte tudo de uma vez, como “vendi 30 cocos no pix e 10 polpas no dinheiro”.</p></details>
+</div></main></div>
+<div id="aula" hidden></div>
+<script src="/manual/aulas.js"></script>
+<script>
+const $=i=>document.getElementById(i);let feitas=[];try{feitas=JSON.parse(localStorage.getItem('mp-manual'))||[]}catch(_){}
+let A=null,k=0;
+function inicio(){A=null;$('aula').hidden=true;$('inicio').hidden=false;const n=AULAS.filter(a=>feitas.includes(a.id)).length;
+ $('pt').textContent=n===AULAS.length?'Você fez todas as lições! 🎉':n?`${n} de ${AULAS.length} lições feitas`:`${AULAS.length} lições curtas. Comece pela primeira.`;$('pb').style.width=n/AULAS.length*100+'%';
+ $('lista').innerHTML=AULAS.map(a=>`<button class="aula ${feitas.includes(a.id)?'feita':''}" onclick="location.hash='${a.id}'"><span class="e">${a.emoji}</span><span><b>${a.titulo}</b><small>${a.resumo}</small></span><span class="ok" aria-label="${feitas.includes(a.id)?'feita':'ainda não feita'}">✓</span></button>`).join('')}
+function passo(){const p=A.passos[k],b=p.box,toca=!!b;
+ $('inicio').hidden=true;$('aula').hidden=false;
+ $('aula').innerHTML=`<div class="cab"><button onclick="location.hash=''">← Lições</button><h2>${A.emoji} ${A.titulo}</h2></div>
+ <div class="pontos" aria-hidden="true">${A.passos.map((_,i)=>`<i class="${i<=k?'on':''}"></i>`).join('')}</div>
+ <div class="palco"><div class="fala" aria-live="polite">${p.t}<small>Passo ${k+1} de ${A.passos.length} · ${toca?(p.tipo==='escrever'?'toque no campo piscando':'toque onde está piscando'):'toque em '+(k===A.passos.length-1?'Terminar':'Continuar')}</small></div>
+ <div class="fone" id="fone"><img src="/manual/${p.img}" alt="Tela do app neste passo">${toca?`<button class="alvo" id="alvo" aria-label="Tocar aqui" style="left:${Math.max(0,b[0]-1)}%;top:${Math.max(0,b[1]-.5)}%;width:${Math.min(100,b[2]+2)}%;height:${b[3]+1}%"></button>`:''}</div>
+ <div class="nav"><button class="bt c" ${k?'':'disabled style="opacity:.45"'} onclick="anda(-1)">Voltar</button><button class="bt" onclick="anda(1)">${k===A.passos.length-1?'Terminar':'Continuar'}</button></div></div>`;
+ $('fone').onclick=e=>{if(!toca||e.target.id==='alvo')return anda(1);const f=$('fone');f.classList.remove('erro');void f.offsetWidth;f.classList.add('erro')};
+ const n=A.passos[k+1];if(n)new Image().src='/manual/'+n.img;scrollTo(0,0)}
+function anda(d){k+=d;if(k<0)k=0;if(k<A.passos.length)return passo();
+ if(!feitas.includes(A.id)){feitas.push(A.id);try{localStorage.setItem('mp-manual',JSON.stringify(feitas))}catch(_){}}
+ const prox=AULAS[AULAS.indexOf(A)+1];
+ $('aula').innerHTML=`<div class="palco" style="padding-top:40px"><div class="fim"><div class="e">🎉</div><h2 style="margin:8px 0">Lição concluída!</h2><p>${A.titulo}: você já sabe.</p>${prox?`<button class="bt v" onclick="location.hash='${prox.id}'">Próxima: ${prox.titulo}</button>`:`<a class="bt v" style="display:block;text-decoration:none;margin-top:10px" href="/">Abrir o app</a>`}<button class="bt c" onclick="k=0;passo()">Repetir esta lição</button><button class="bt c" onclick="location.hash=''">Ver todas as lições</button></div></div>`}
+function rota(){const a=AULAS.find(x=>x.id===location.hash.slice(1));if(!a){inicio();scrollTo(0,0);return}A=a;k=0;passo()}
+addEventListener('hashchange',rota);
+let D=0,P=0;function sim(t){let m;
+ if(t==='compra'){D+=250;m='Chegou mercadoria: entra no depósito.'}
+ if(t==='leva'){const n=Math.min(30,D);D-=n;P+=n;m=n?`Levou ${n}: saiu do depósito e entrou no ponto.`:'O depósito está vazio. Compre primeiro.'}
+ if(t==='vende'){const n=Math.min(5,P);P-=n;m=n?`Vendeu ${n}: baixou só do ponto.`:'O ponto está vazio. Leve mais cocos.'}
+ if(t==='volta'){m=P?`Voltaram ${P} para o depósito.`:'Não sobrou nada no ponto.';D+=P;P=0}
+ $('sd').textContent=D;$('sp').textContent=P;$('diz').textContent=m;if(t==='leva'){$('seta').classList.add('vai');setTimeout(()=>$('seta').classList.remove('vai'),500)}}
+rota();
+</script>
+</body>
+</html>

@@ -7,6 +7,7 @@ Frontend em `public/index.html`; API em `api/` (Vercel Functions, Node 22); banc
 - **Multi-loja**: cada cliente é uma loja com código próprio. Ninguém vê dados de outra loja.
 - **Login**: código da loja + usuário + PIN. Papéis: `dono` (tudo) e `vendedor` (vende, lança gasto, repõe).
 - **Sem sinal na praia**: vendas e gastos ficam numa fila no celular e sobem sozinhos quando o sinal volta. Não duplica (cada lançamento tem um `client_id`).
+- **Dois estoques**: `ponto` (de onde sai a venda) e `deposito` (onde entra a compra); transferência entre eles.
 - **Preço vem do servidor**, estoque baixa a cada venda, cancelar devolve o estoque, fiado fica em aberto até “Pagou”.
 
 ## Variáveis de ambiente (Vercel)
@@ -27,15 +28,15 @@ curl -X POST https://SEU-DOMINIO/api/admin/lojas \
 
 ## Rodar local
 ```bash
-psql "$DATABASE_URL" -f db/schema.sql
+psql "$DATABASE_URL" -f db/schema.sql   # banco novo; em banco existente rode só as migrações db/00N_*.sql que faltam
 DATABASE_URL=... AUTH_SECRET=... ADMIN_KEY=... node dev.js   # http://localhost:3000
-npm test   # 17 testes de integração (precisa de um Postgres de teste)
+npm test   # testes de integração (precisa de um Postgres de teste)
 ```
 
 ## API (prefixo `/api`, header `Authorization: Bearer <token>`)
 `POST /auth/login` · `GET /bootstrap` · `GET /me` · `POST /me/pin` · `PATCH /loja`
 `GET|POST /usuarios` · `PATCH /usuarios/:id`
-`GET|POST /produtos` · `PATCH|DELETE /produtos/:id` · `POST /produtos/:id/repor` · `POST /produtos/:id/ajuste` · `GET /estoque/movimentos`
+`GET|POST /produtos` · `PATCH|DELETE /produtos/:id` · `POST /produtos/:id/repor` · `POST /produtos/:id/ajuste` · `GET /estoque/movimentos` · `POST /transferencias` · `GET|POST /avarias` · `DELETE /avarias/:id`
 `GET|POST /vendas` · `POST /vendas/:id/cancelar` · `POST /vendas/:id/receber` · `GET /fiados`
 `GET|POST /gastos` · `DELETE /gastos/:id`
 `GET /resumo?periodo=hoje|ontem|7d|30d|mes` (ou `de`/`ate`) · `GET /export` · `GET /health`

@@ -101,7 +101,10 @@ export async function atualizarUsuario(user, id, body) {
 }
 
 /* ======================= PRODUTOS / ESTOQUE ======================= */
-const COLS_PROD = 'id, emoji, nome, descricao, preco, custo, estoque, estoque_min, ordem';
+const COLS_PROD = 'id, emoji, nome, descricao, preco, custo, estoque, estoque_deposito, estoque_min, ordem';
+const LOCAIS = ['ponto', 'deposito'];
+const COLUNA = { ponto: 'estoque', deposito: 'estoque_deposito' }; // único lugar que vira nome de coluna no SQL
+const umLocal = x => v.oneOf(x || 'ponto', 'Local', LOCAIS);
 export async function listarProdutos(user) {
   const { rows } = await query(`select ${COLS_PROD} from produtos where loja_id = $1 and ativo order by ordem, nome`, [user.loja_id]);
   return rows;
@@ -158,16 +161,17 @@ export async function reporProduto(user, id, body) {
   id = v.uuid(id, 'Produto');
   const qtd = v.int(body.qtd, 'Quantidade', { min: 1, max: 100000 });
   const valor = v.money(body.valor, 'Valor pago', { min: 0, def: 0 });
+  const local = umLocal(body.local), col = COLUNA[local];
   return tx(async c => {
     const { rows } = await c.query(
-      `update produtos set estoque = estoque + $3,
+      `update produtos set ${col} = ${col} + $3,
               custo = case when $4::numeric > 0 then round($4::numeric / $3, 2) else custo end,
               atualizado_em = now()
         where id = $1 and loja_id = $2 and ativo returning ${COLS_PROD}`, [id, user.loja_id, qtd, valor]);
     if (!rows[0]) throw notFound('Produto não encontrado');
     await c.query(
-      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, valor, obs) values ($1,$2,$3,'reposicao',$4,$5,$6)`,
-      [user.loja_id, id, user.id, qtd, valor, v.str(body.obs, 'Obs', { max: 120, def: '' })]);
+      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, valor, obs, local) values ($1,$2,$3,'reposicao',$4,$5,$6,$7)`,
+      [user.loja_id, id, user.id, qtd, valor, v.str(body.obs, 'Obs', { max: 120, def: '' }), local]);
     return rows[0];
   });
 }
@@ -176,25 +180,49 @@ export async function ajustarEstoque(user, id, body) {
   id = v.uuid(id, 'Produto');
   const novo = v.int(body.estoque, 'Estoque', { min: 0, max: 100000 });
   const obs = v.str(body.obs, 'Motivo', { max: 120, def: 'contagem' }) || 'contagem';
+  const local = umLocal(body.local), col = COLUNA[local];
   return tx(async c => {
-    const cur = await c.query('select estoque from produtos where id = $1 and loja_id = $2 and ativo for update', [id, user.loja_id]);
+    const cur = await c.query(`select ${col} as atual from produtos where id = $1 and loja_id = $2 and ativo for update`, [id, user.loja_id]);
     if (!cur.rows[0]) throw notFound('Produto não encontrado');
-    const diff = novo - cur.rows[0].estoque;
-    const { rows } = await c.query(`update produtos set estoque = $3, atualizado_em = now() where id = $1 and loja_id = $2 returning ${COLS_PROD}`, [id, user.loja_id, novo]);
+    const diff = novo - cur.rows[0].atual;
+    const { rows } = await c.query(`update produtos set ${col} = $3, atualizado_em = now() where id = $1 and loja_id = $2 returning ${COLS_PROD}`, [id, user.loja_id, novo]);
     if (diff) await c.query(
-      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, obs) values ($1,$2,$3,'ajuste',$4,$5)`,
-      [user.loja_id, id, user.id, diff, obs]);
+      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, obs, local) values ($1,$2,$3,'ajuste',$4,$5,$6)`,
+      [user.loja_id, id, user.id, diff, obs, local]);
     return rows[0];
+  });
+}
+/** Leva mercadoria do depósito para o ponto (ou traz de volta). Não bloqueia por falta de saldo: na praia a contagem pode estar atrasada. */
+export async function transferir(user, body) {
+  const clientId = v.uuid(body.client_id, 'client_id');
+  const produtoId = v.uuid(body.produto_id, 'Produto');
+  const qtd = v.int(body.qtd, 'Quantidade', { min: 1, max: 100000 });
+  const para = v.oneOf(body.para, 'Destino', LOCAIS);
+  const obs = v.str(body.obs, 'Obs', { max: 120, def: '' });
+  const quando = momentoCliente(body.criado_em);
+  return tx(async c => {
+    const { rows: [p] } = await c.query(`select ${COLS_PROD} from produtos where id = $1 and loja_id = $2 and ativo for update`, [produtoId, user.loja_id]);
+    if (!p) throw notFound('Produto não encontrado');
+    const ins = await c.query(
+      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, local, obs, client_id, criado_em)
+       values ($1,$2,$3,'transferencia',$4,$5,$6,$7,coalesce($8, now()))
+       on conflict (loja_id, client_id) where client_id is not null do nothing returning id`,
+      [user.loja_id, produtoId, user.id, qtd, para, obs, clientId, quando]);
+    if (!ins.rows[0]) return { ...p, repetida: true };
+    const { rows } = await c.query(
+      `update produtos set estoque = estoque + $2, estoque_deposito = estoque_deposito - $2, atualizado_em = now() where id = $1 returning ${COLS_PROD}`,
+      [produtoId, para === 'ponto' ? qtd : -qtd]);
+    return { ...rows[0], repetida: false };
   });
 }
 export async function listarMovimentos(user, q) {
   const params = [user.loja_id];
   let filtro = '';
   if (q.produto_id) { params.push(v.uuid(q.produto_id, 'Produto')); filtro = `and m.produto_id = $${params.length}`; }
-  if (q.tipo) { params.push(v.oneOf(q.tipo, 'Tipo', ['venda', 'reposicao', 'ajuste', 'cancelamento', 'avaria'])); filtro += ` and m.tipo = $${params.length}`; }
+  if (q.tipo) { params.push(v.oneOf(q.tipo, 'Tipo', ['venda', 'reposicao', 'ajuste', 'cancelamento', 'avaria', 'transferencia'])); filtro += ` and m.tipo = $${params.length}`; }
   const limite = v.int(q.limite, 'Limite', { min: 1, max: 200, def: 50 });
   const { rows } = await query(
-    `select m.id, m.tipo, m.qtd, m.valor, m.obs, m.criado_em, m.venda_id, p.id as produto_id, p.nome as produto, p.emoji, u.nome as usuario
+    `select m.id, m.tipo, m.qtd, m.local, m.valor, m.obs, m.criado_em, m.venda_id, p.id as produto_id, p.nome as produto, p.emoji, u.nome as usuario
        from movimentos_estoque m join produtos p on p.id = m.produto_id left join usuarios u on u.id = m.usuario_id
       where m.loja_id = $1 ${filtro} order by m.criado_em desc limit ${limite}`, params);
   return rows;
@@ -364,24 +392,25 @@ export async function removerGasto(user, id) {
 }
 
 /* ======================= AVARIAS (estragou, quebrou, perdeu) ======================= */
-const COLS_AVARIA = `m.id, m.client_id, -m.qtd as qtd, m.valor, m.obs as motivo, m.criado_em, p.id as produto_id, p.nome as produto, p.emoji, u.nome as usuario
+const COLS_AVARIA = `m.id, m.client_id, -m.qtd as qtd, m.valor, m.local, m.obs as motivo, m.criado_em, p.id as produto_id, p.nome as produto, p.emoji, u.nome as usuario
        from movimentos_estoque m join produtos p on p.id = m.produto_id left join usuarios u on u.id = m.usuario_id`;
 export async function criarAvaria(user, body) {
   const clientId = v.uuid(body.client_id, 'client_id');
   const produtoId = v.uuid(body.produto_id, 'Produto');
   const qtd = v.int(body.qtd, 'Quantidade', { min: 1, max: 100000 });
   const motivo = v.str(body.motivo, 'Motivo', { max: 120, def: '' });
+  const local = umLocal(body.local), col = COLUNA[local];
   const quando = momentoCliente(body.criado_em);
   return tx(async c => {
     const { rows: [p] } = await c.query('select id, custo from produtos where id = $1 and loja_id = $2 and ativo for update', [produtoId, user.loja_id]);
     if (!p) throw notFound('Produto não encontrado');
     // valor = custo perdido, congelado no momento da avaria
     const ins = await c.query(
-      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, valor, obs, client_id, criado_em)
-       values ($1,$2,$3,'avaria',$4,$5,$6,$7,coalesce($8, now()))
+      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, valor, obs, client_id, criado_em, local)
+       values ($1,$2,$3,'avaria',$4,$5,$6,$7,coalesce($8, now()),$9)
        on conflict (loja_id, client_id) where client_id is not null do nothing returning id`,
-      [user.loja_id, produtoId, user.id, -qtd, Math.round(qtd * p.custo * 100) / 100, motivo, clientId, quando]);
-    if (ins.rows[0]) await c.query('update produtos set estoque = estoque - $2, atualizado_em = now() where id = $1', [produtoId, qtd]);
+      [user.loja_id, produtoId, user.id, -qtd, Math.round(qtd * p.custo * 100) / 100, motivo, clientId, quando, local]);
+    if (ins.rows[0]) await c.query(`update produtos set ${col} = ${col} - $2, atualizado_em = now() where id = $1`, [produtoId, qtd]);
     const { rows } = await c.query(`select ${COLS_AVARIA} where m.loja_id = $1 and m.client_id = $2`, [user.loja_id, clientId]);
     return { ...rows[0], repetida: !ins.rows[0] };
   });
@@ -395,11 +424,12 @@ export async function listarAvarias(user, q) {
 export async function removerAvaria(user, id) {
   id = v.uuid(id, 'Avaria');
   return tx(async c => {
-    const { rows: [m] } = await c.query(`select usuario_id, produto_id, qtd from movimentos_estoque where id = $1 and loja_id = $2 and tipo = 'avaria' for update`, [id, user.loja_id]);
+    const { rows: [m] } = await c.query(`select usuario_id, produto_id, qtd, local from movimentos_estoque where id = $1 and loja_id = $2 and tipo = 'avaria' for update`, [id, user.loja_id]);
     if (!m) throw notFound('Avaria não encontrada');
     if (user.papel !== 'dono' && m.usuario_id !== user.id) throw forbidden('Só o dono apaga avaria de outra pessoa');
     await c.query('delete from movimentos_estoque where id = $1', [id]);
-    await c.query('update produtos set estoque = estoque - $2, atualizado_em = now() where id = $1', [m.produto_id, m.qtd]); // qtd é negativa: o estoque volta
+    const col = COLUNA[m.local];
+    await c.query(`update produtos set ${col} = ${col} - $2, atualizado_em = now() where id = $1`, [m.produto_id, m.qtd]); // qtd é negativa: o estoque volta
     return { ok: true };
   });
 }

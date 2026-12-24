@@ -35,7 +35,8 @@ create table if not exists produtos (
   descricao    text not null default '' check (length(descricao) <= 120),
   preco        numeric(12,2) not null check (preco >= 0),
   custo        numeric(12,2) not null default 0 check (custo >= 0),
-  estoque      int not null default 0,
+  estoque      int not null default 0,                  -- no ponto (de onde sai a venda)
+  estoque_deposito int not null default 0,              -- no depósito (estoque total)
   estoque_min  int not null default 0 check (estoque_min >= 0),
   ordem        int not null default 0,
   ativo        boolean not null default true,
@@ -94,10 +95,11 @@ create table if not exists movimentos_estoque (
   loja_id     uuid not null references lojas(id) on delete cascade,
   produto_id  uuid not null references produtos(id) on delete cascade,
   usuario_id  uuid references usuarios(id) on delete set null,
-  tipo        text not null check (tipo in ('venda','reposicao','ajuste','cancelamento','avaria')),
+  tipo        text not null check (tipo in ('venda','reposicao','ajuste','cancelamento','avaria','transferencia')),
   qtd         int not null check (qtd <> 0),             -- negativo = saída
   valor       numeric(12,2) not null default 0 check (valor >= 0),  -- valor pago na reposição ou custo perdido na avaria
-  client_id   uuid,                                      -- só avarias: torna o envio idempotente (fila offline)
+  local       text not null default 'ponto' check (local in ('ponto','deposito')),  -- onde mexeu; na transferência, o destino
+  client_id   uuid,                                      -- avarias e transferências: torna o envio idempotente (fila offline)
   venda_id    uuid references vendas(id) on delete cascade,
   obs         text not null default '' check (length(obs) <= 120),
   criado_em   timestamptz not null default now()

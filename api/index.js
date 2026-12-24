@@ -26,6 +26,7 @@ const routes = [
   ['DELETE', '/produtos/:id',              ({ user, params }) => s.removerProduto(user, params.id)],
   ['POST',   '/produtos/:id/repor',        ({ user, params, body }) => s.reporProduto(user, params.id, body)],
   ['POST',   '/produtos/:id/ajuste',       ({ user, params, body }) => s.ajustarEstoque(user, params.id, body)],
+  ['POST',   '/transferencias',            ({ user, body }) => s.transferir(user, body)],
   ['GET',    '/estoque/movimentos',        ({ user, q }) => s.listarMovimentos(user, q)],
 
   ['GET',    '/vendas',                    ({ user, q }) => s.listarVendas(user, q)],

@@ -159,6 +159,27 @@ test('avarias: baixa o estoque uma vez só, desconta do lucro e apagar desfaz', 
   assert.equal((await call('GET', '/resumo?periodo=hoje')).body.lucro, r0.lucro);
 });
 
+test('dois locais: compra no depósito, transferência idempotente, venda sai do ponto', async () => {
+  const coco = async () => (await call('GET', '/produtos')).body.find(p => p.nome === 'Coco');
+  const a = await coco();
+  await call('POST', `/produtos/${a.id}/repor`, { qtd: 50, valor: 0, local: 'deposito' });
+  const t = { client_id: uuid(), produto_id: a.id, qtd: 30, para: 'ponto' };
+  assert.equal((await call('POST', '/transferencias', t)).status, 201);
+  assert.equal((await call('POST', '/transferencias', t)).status, 200); // reenvio da fila offline
+  let b = await coco();
+  assert.deepEqual([b.estoque, b.estoque_deposito], [a.estoque + 30, a.estoque_deposito + 20]);
+  await call('POST', '/transferencias', { client_id: uuid(), produto_id: a.id, qtd: 5, para: 'deposito' });
+  const av = await call('POST', '/avarias', { client_id: uuid(), produto_id: a.id, qtd: 2, local: 'deposito' });
+  b = await coco();
+  assert.deepEqual([b.estoque, b.estoque_deposito], [a.estoque + 25, a.estoque_deposito + 23]);
+  await call('DELETE', '/avarias/' + av.body.id);
+  await call('POST', `/produtos/${a.id}/ajuste`, { estoque: 7, local: 'deposito' });
+  b = await coco();
+  assert.deepEqual([b.estoque, b.estoque_deposito], [a.estoque + 25, 7]);
+  assert.equal((await call('POST', '/transferencias', { ...t, client_id: uuid(), para: 'lua' })).status, 400);
+  assert.equal((await call('POST', `/produtos/${a.id}/repor`, { qtd: 1, local: 'estoque_min' })).status, 400);
+});
+
 test('vendedor: não altera preço nem vê usuários; dono cria vendedor', async () => {
   const u = await call('POST', '/usuarios', { nome: 'Ajudante', login: 'ajudante', pin: '4321' });
   assert.equal(u.status, 201);

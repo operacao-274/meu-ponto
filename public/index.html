@@ -192,6 +192,7 @@ body.v-tab .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:
 .acao-v:last-child{border-bottom:0}.acao-v input[type=checkbox]{width:22px;height:22px;accent-color:var(--verde)}
 .acao-v small{color:var(--mute);display:block}.acao-v input.n{width:84px;padding:8px;text-align:right}
 .toast{max-width:calc(100vw - 32px);white-space:normal;text-align:center}
+.dois{display:flex;gap:16px;margin-top:2px}.dois span{font-size:12px;color:var(--mute);font-weight:700}.dois b{display:block;font-family:Montserrat;font-weight:800;font-size:21px;line-height:1.15;color:var(--prof)}.dois b.c-r{color:var(--red)}
 </style>
 </head>
 <body>
@@ -207,6 +208,7 @@ body.v-tab .duo{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:
       <label class="f">PIN<input id="lPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8" placeholder="••••" required></label>
       <div id="lErro" class="erro hide"></div>
       <button class="btn full" id="lBtn">Entrar</button>
+      <a href="/manual.html" style="color:var(--azul);font-weight:700;font-size:15px;padding:8px">📖 Como usar o app</a>
     </form>
   </div>
 </div>
@@ -271,13 +273,13 @@ async function api(method,path,body){
   if(!r.ok){const er=new Error(j.erro||'Erro '+r.status);er.status=r.status;er.codigo=j.codigo;throw er}
   return j;
 }
-async function atualizar(){try{D=await api('GET','/bootstrap');try{D.fiados=await api('GET','/fiados')}catch(_){}salvar()}catch(e){if(!e.offline)console.warn(e)}render()}
+async function atualizar(){try{D=await api('GET','/bootstrap');try{D.fiados=await api('GET','/fiados')}catch(_){}ls.set('mp-login',{codigo:D.loja.codigo,login:D.usuario.login});salvar()}catch(e){if(!e.offline)console.warn(e)}render()}
 async function sincronizar(){
   if(sincronizando||!token)return;sincronizando=true;
   try{
     while(FILA.length){
       const it=FILA[0];
-      try{await api('POST',{venda:'/vendas',gasto:'/gastos',avaria:'/avarias'}[it.tipo],it.body)}
+      try{await api('POST',{venda:'/vendas',gasto:'/gastos',avaria:'/avarias',transf:'/transferencias'}[it.tipo],it.body)}
       catch(e){if(e.offline||e.status>=500)break;ERROS.push({...it,erro:e.message});}
       FILA.shift();salvar();
     }
@@ -317,10 +319,16 @@ function statusSync(){const n=FILA.length;if(!online)return`<span class="sync of
 function topo(titulo,sub){const h=+new Intl.DateTimeFormat('pt-BR',{hour:'numeric',hour12:false,timeZone:'America/Sao_Paulo'}).format(new Date());const sd=h<12?'Bom dia':h<18?'Boa tarde':'Boa noite';
  return`<div class="top"><div class="tb"><span class="logo">${LOGO(32)}</span><b>Meu Ponto</b><span class="sp"></span><button class="vbtn" onclick="voz()" aria-label="Falar">🎤<span class="vt">Falar</span></button><button class="cfg" onclick="config()" aria-label="Configurar">${ic('gear')}</button></div>
  <div class="hi"><h2>${titulo||`${sd}, ${esc(D.usuario.nome.split(' ')[0])}!`}</h2><p>${sub||ic('pin')+esc(D.loja.ponto||D.loja.nome)+' · '+new Date().toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'short'})}</p>${statusSync()}</div></div>`}
-function verErros(){sheet(`<h2>Não enviados</h2><p class="sub">O servidor recusou estes lançamentos.</p><div class="card" style="margin-top:14px">${ERROS.map(e=>`<div class="row"><div class="x"><b>${e.tipo==='venda'?'Venda '+R(e.total):e.tipo==='avaria'?'Avaria: '+e.body.qtd+' '+esc(P(e.body.produto_id)?.nome||'produto'):'Gasto '+esc(e.body.categoria)+' '+R(e.body.valor)}</b><small>${esc(e.erro)}</small></div></div>`).join('')}</div><button class="btn full out" style="margin-top:14px" onclick="ERROS=[];salvar();closeM();render()">Limpar aviso</button>`)}
+function verErros(){sheet(`<h2>Não enviados</h2><p class="sub">O servidor recusou estes lançamentos.</p><div class="card" style="margin-top:14px">${ERROS.map(e=>`<div class="row"><div class="x"><b>${e.tipo==='venda'?'Venda '+R(e.total):(e.tipo==='avaria'||e.tipo==='transf')?(e.tipo==='avaria'?'Avaria: ':'Transferência: ')+e.body.qtd+' '+esc(P(e.body.produto_id)?.nome||'produto'):'Gasto '+esc(e.body.categoria)+' '+R(e.body.valor)}</b><small>${esc(e.erro)}</small></div></div>`).join('')}</div><button class="btn full out" style="margin-top:14px" onclick="ERROS=[];salvar();closeM();render()">Limpar aviso</button>`)}
 const P=id=>D.produtos.find(p=>p.id===id);
 function pendentes(tipo){return FILA.filter(f=>f.tipo===tipo)}
-function estoqueVisivel(p){return p.estoque-pendentes('venda').reduce((a,f)=>a+f.body.itens.filter(i=>i.produto_id===p.id).reduce((s,i)=>s+i.qtd,0),0)-pendentes('avaria').reduce((a,f)=>a+(f.body.produto_id===p.id?f.body.qtd:0),0)}
+function estoqueVisivel(p){return p.estoque-pendentes('venda').reduce((a,f)=>a+f.body.itens.filter(i=>i.produto_id===p.id).reduce((s,i)=>s+i.qtd,0),0)-pendAvaria(p,'ponto')+pendTransf(p)}
+const pendAvaria=(p,l)=>pendentes('avaria').reduce((a,f)=>a+(f.body.produto_id===p.id&&(f.body.local||'ponto')===l?f.body.qtd:0),0);
+const pendTransf=p=>pendentes('transf').reduce((a,f)=>a+(f.body.produto_id===p.id?(f.body.para==='ponto'?f.body.qtd:-f.body.qtd):0),0);
+const depVisivel=p=>(p.estoque_deposito||0)-pendAvaria(p,'deposito')-pendTransf(p);
+const LOCAL={ponto:['⛱️','Ponto'],deposito:['🏠','Depósito']};
+let escLocal='deposito';// escolha de local nas folhas de compra e avaria
+const segLocal=()=>`<div class="seg" id="segL">${Object.entries(LOCAL).map(([k,[e,n]])=>`<button type="button" class="${escLocal===k?'on':''}" onclick="escLocal='${k}';document.querySelectorAll('#segL button').forEach(b=>b.classList.toggle('on',b===this))">${e} ${n}</button>`).join('')}</div>`;
 function hojeLocal(){const r=D.resumo_hoje;let fat=r.faturamento,luc=r.lucro,itens=r.itens;
  for(const f of pendentes('venda')){fat+=f.total;for(const i of f.body.itens){const p=P(i.produto_id);if(p){itens+=i.qtd;luc+=i.qtd*(p.preco-p.custo)}}}
  for(const g of pendentes('gasto'))luc-=num(g.body.valor);for(const a of pendentes('avaria'))luc-=a.body.qtd*(P(a.body.produto_id)?.custo||0);return{fat,luc,itens}}
@@ -341,7 +349,7 @@ function pgVender(){const h=hojeLocal();
  <div class="stats"><div class="st big"><div><span>Vendido hoje</span><b>${R(h.fat)}</b></div><div style="text-align:right"><span>Lucro</span><b class="${h.luc<0?'c-r':'c-v'}" style="font-size:20px">${R(h.luc)}</b></div></div></div>
  <h3 class="sec">Toque para vender <small>${h.itens} vendidos hoje</small></h3>
  <div class="prods">${D.produtos.map(p=>{const q=cart[p.id]||0,e=estoqueVisivel(p);return`<div class="pd ${q?'sel':''}" onclick="add('${p.id}',1)">
-  <span class="em">${esc(p.emoji)}</span><div class="x"><b>${esc(p.nome)}</b><div class="pr">${R(p.preco)}</div><div class="es ${e<=p.estoque_min?'low':''}">${e<=p.estoque_min?'⚠️ ':''}${e} no estoque</div></div>
+  <span class="em">${esc(p.emoji)}</span><div class="x"><b>${esc(p.nome)}</b><div class="pr">${R(p.preco)}</div><div class="es ${e<=p.estoque_min?'low':''}">${e<=p.estoque_min?'⚠️ ':''}${e} no ponto</div></div>
   <div class="qty" onclick="event.stopPropagation()">${q?`<button class="m" onclick="add('${p.id}',-1)">−</button><span>${q}</span>`:''}<button class="p" onclick="add('${p.id}',1)">+</button></div></div>`}).join('')||'<div class="empty">Nenhum produto. O dono cadastra em Estoque.</div>'}</div>
  <h3 class="sec">Últimas vendas</h3><div class="card">${lista.length?lista.map(vendaRow).join(''):`<div class="empty"><span class="e">🏖️</span>Nenhuma venda ainda hoje</div>`}</div>
  </div>`}
@@ -378,20 +386,21 @@ function cancelar(id,pend){
  if(pend){if(!confirm('Apagar esta venda que ainda não foi enviada?'))return;FILA=FILA.filter(f=>f.body.client_id!==id);salvar();render();return}
  if(!confirm('Cancelar esta venda? O estoque volta.'))return;
  acao(null,async()=>{await api('POST',`/vendas/${id}/cancelar`,{});await atualizar();toast('Venda cancelada')})}
-function pgEstoque(){return topo('Estoque','Cada venda já dá baixa sozinha. Quando comprar, toque em Repor.')+`<div class="wrap">
- <div class="prods" style="margin-top:-40px;position:relative;z-index:2">${D.produtos.map(p=>{const e=estoqueVisivel(p);const pct=Math.max(0,Math.min(100,e/Math.max(p.estoque_min*3,1)*100));const low=e<=p.estoque_min;return`<div class="pd" style="cursor:default">
+function pgEstoque(){return topo('Estoque','A venda baixa do ponto. O que você compra entra no depósito.')+`<div class="wrap">
+ <button class="btn full" id="btLevar" style="margin-top:-40px;position:relative;z-index:2;background:#fff;color:var(--azul);box-shadow:0 6px 20px rgba(15,43,70,.16)" onclick="levar()">🚚 Levar do depósito para o ponto</button>
+ <div class="prods" style="margin-top:12px">${D.produtos.map(p=>{const dep=depVisivel(p);const e=estoqueVisivel(p);const pct=Math.max(0,Math.min(100,e/Math.max(p.estoque_min*3,1)*100));const low=e<=p.estoque_min;return`<div class="pd" style="cursor:default">
   <span class="em">${esc(p.emoji)}</span><div class="x"><b>${esc(p.nome)}</b>
-  <div style="font-family:Montserrat;font-weight:800;font-size:22px" class="${low?'c-r':''}">${e} <small style="font-size:13px;color:var(--mute);font-family:Nunito">unid.</small></div>
+  <div class="dois"><span>⛱️ Ponto<b class="${low?'c-r':''}">${e}</b></span><span>🏠 Depósito<b class="${dep<0?'c-r':''}">${dep}</b></span></div>
   <div class="hb" style="padding:4px 0 0"><div class="tr" style="margin:0"><i style="width:${pct}%;${low?'background:var(--red)':''}"></i></div></div>
-  ${low?`<div class="es low">Acabando, repor!</div>`:`<div class="es">avisa quando chegar em ${p.estoque_min}</div>`}</div>
+  ${low?`<div class="es low">${dep>0?'Acabando no ponto, leve mais!':'Acabando, compre mais!'}</div>`:`<div class="es">avisa quando chegar em ${p.estoque_min}</div>`}</div>
   <div style="display:grid;gap:6px"><button class="btn sm verde" onclick="repor('${p.id}')">${ic('plus','width:18px;height:18px')}Repor</button>${souDono()?`<button class="btn sm out" onclick="editP('${p.id}')">${ic('edit','width:16px;height:16px')}Editar</button>`:''}</div></div>`}).join('')}</div>
  ${souDono()?`<button class="btn out full" style="margin-top:12px" onclick="editP()">${ic('plus')}Novo produto</button>`:''}
  <h3 class="sec">⚠️ Avarias <small id="avTot"></small></h3>
  <div class="card"><div class="row"><span class="ic" style="background:#fdecec">⚠️</span><div class="x"><b>Estragou ou perdeu?</b><small>Sai do estoque e desconta do lucro.</small></div><button class="btn sm" onclick="avaria()">${ic('plus','width:18px;height:18px')}Lançar</button></div><div id="avLista"><div class="load">Carregando…</div></div></div>
  <h3 class="sec">Últimas movimentações</h3><div class="card" id="movs"><div class="load">Carregando…</div></div>
  </div>`}
-const TIPO_MOV={venda:['🛒','Venda'],reposicao:['📦','Reposição'],ajuste:['✏️','Ajuste'],cancelamento:['↩️','Cancelamento'],avaria:['⚠️','Avaria']};
-function avariaRow(a){return`<div class="row ${a.pend?'pend':''}"><span class="ic" style="background:#fdecec">${esc(a.emoji||'📦')}</span><div class="x"><b>${a.qtd}× ${esc(a.produto)}</b><small>${a.motivo?esc(a.motivo)+' · ':''}${dia(a.criado_em)} ${hora(a.criado_em)}${a.usuario?' · '+esc(a.usuario):''}</small></div><div class="v c-r">− ${R(a.valor)}</div>${a.pend?'':`<button class="btn out sm" style="padding:8px" onclick="apagarAvaria('${a.id}')" aria-label="Apagar">${ic('trash','width:18px;height:18px')}</button>`}</div>`}
+const TIPO_MOV={venda:['🛒','Venda'],reposicao:['📦','Reposição'],ajuste:['✏️','Ajuste'],cancelamento:['↩️','Cancelamento'],avaria:['⚠️','Avaria'],transferencia:['🚚','Transferência']};
+function avariaRow(a){return`<div class="row ${a.pend?'pend':''}"><span class="ic" style="background:#fdecec">${esc(a.emoji||'📦')}</span><div class="x"><b>${a.qtd}× ${esc(a.produto)}</b><small>${a.motivo?esc(a.motivo)+' · ':''}${a.local==='deposito'?'Depósito · ':''}${dia(a.criado_em)} ${hora(a.criado_em)}${a.usuario?' · '+esc(a.usuario):''}</small></div><div class="v c-r">− ${R(a.valor)}</div>${a.pend?'':`<button class="btn out sm" style="padding:8px" onclick="apagarAvaria('${a.id}')" aria-label="Apagar">${ic('trash','width:18px;height:18px')}</button>`}</div>`}
 async function carregarAvarias(){
  const pend=pendentes('avaria').slice().reverse().map(f=>{const p=P(f.body.produto_id);return{...f.body,produto:p?.nome||'Produto',emoji:p?.emoji,valor:f.body.qtd*(p?.custo||0),pend:true}});
  let l=[],erro='';try{l=(await api('GET','/avarias?periodo=mes')).avarias}catch(e){erro=e.offline?'Sem sinal: a lista aparece quando conectar. Pode lançar normalmente.':e.message}
@@ -399,36 +408,50 @@ async function carregarAvarias(){
  $('avTot').textContent=t.length?`este mês: ${t.reduce((s,a)=>s+a.qtd,0)} un. · ${R(t.reduce((s,a)=>s+a.valor,0))} perdidos`:'';
  $('avLista').innerHTML=t.slice(0,40).map(avariaRow).join('')+(erro?`<div class="empty">${esc(erro)}</div>`:t.length?'':`<div class="empty">Nenhuma avaria este mês</div>`)}
 let avMot=MOTIVOS[0];
-function avaria(){avMot=MOTIVOS[0];
+function avaria(){avMot=MOTIVOS[0];escLocal='ponto';
  sheet(`<h2>⚠️ Lançar avaria</h2><p class="sub">Produto que não dá mais para vender.</p>
  <div class="g" style="margin-top:16px"><div class="f2" style="grid-template-columns:1.6fr 1fr"><label class="f">Produto<select id="avP">${D.produtos.map(p=>`<option value="${p.id}">${esc(p.emoji)} ${esc(p.nome)}</option>`).join('')}</select></label><label class="f">Quantos?<input id="avQ" type="number" min="1" inputmode="numeric"></label></div>
  <div class="chips" id="avM">${MOTIVOS.map(m=>`<button class="${m===avMot?'on':''}" onclick="avMot='${m}';document.querySelectorAll('#avM button').forEach(b=>b.classList.toggle('on',b===this))">${m}</button>`).join('')}</div>
+ ${segLocal()}
  <label class="f">Obs. (opcional)<input id="avO" maxlength="80" placeholder="Ex.: caiu do carro"></label>
  <button class="btn full" onclick="acao(this,salvarAvaria)">${ic('check')}Lançar avaria</button></div>`)}
-function porAvaria(produto_id,qtd,motivo){FILA.push({tipo:'avaria',body:{client_id:uuid(),produto_id,qtd,motivo,criado_em:new Date().toISOString()}})}
+function porAvaria(produto_id,qtd,motivo,local='ponto'){FILA.push({tipo:'avaria',body:{client_id:uuid(),produto_id,qtd,motivo,local,criado_em:new Date().toISOString()}})}
 async function salvarAvaria(){const q=parseInt($('avQ').value);if(!(q>0))throw new Error('Quantos estragaram?');const o=$('avO').value.trim();
- porAvaria($('avP').value,q,avMot+(o?': '+o:''));salvar();closeM();render();toast('Avaria lançada');sincronizar()}
+ porAvaria($('avP').value,q,avMot+(o?': '+o:''),escLocal);salvar();closeM();render();toast('Avaria lançada');sincronizar()}
 function apagarAvaria(id){if(!confirm('Apagar esta avaria? O estoque volta.'))return;acao(null,async()=>{await api('DELETE','/avarias/'+id);await atualizar()})}
 async function carregarMovs(){const el=$('movs');try{const m=await api('GET','/estoque/movimentos?limite=15');if(page!=='estoque'||!$('movs'))return;
- $('movs').innerHTML=m.length?m.filter(x=>x.tipo!=='venda'&&x.tipo!=='avaria').slice(0,10).map(x=>`<div class="row"><span class="ic" style="background:#eef6ee">${TIPO_MOV[x.tipo][0]}</span><div class="x"><b>${x.qtd>0?'+':''}${x.qtd} ${esc(x.produto)}</b><small>${TIPO_MOV[x.tipo][1]}${x.obs?' · '+esc(x.obs):''} · ${dia(x.criado_em)} ${hora(x.criado_em)}${x.usuario?' · '+esc(x.usuario):''}</small></div><div class="v c-r">${x.valor?'− '+R(x.valor):''}</div></div>`).join('')||`<div class="empty"><span class="e">📦</span>Nenhuma reposição ainda</div>`:`<div class="empty"><span class="e">📦</span>Nada ainda</div>`}
+ $('movs').innerHTML=m.length?m.filter(x=>x.tipo!=='venda'&&x.tipo!=='avaria').slice(0,10).map(x=>`<div class="row"><span class="ic" style="background:#eef6ee">${TIPO_MOV[x.tipo][0]}</span><div class="x"><b>${x.qtd>0&&x.tipo!=='transferencia'?'+':''}${x.qtd} ${esc(x.produto)}</b><small>${x.tipo==='transferencia'?(x.local==='ponto'?'Depósito → Ponto':'Ponto → Depósito'):TIPO_MOV[x.tipo][1]+(x.tipo==='cancelamento'?'':' · '+LOCAL[x.local][1])}${x.obs?' · '+esc(x.obs):''} · ${dia(x.criado_em)} ${hora(x.criado_em)}${x.usuario?' · '+esc(x.usuario):''}</small></div><div class="v c-r">${x.valor?'− '+R(x.valor):''}</div></div>`).join('')||`<div class="empty"><span class="e">📦</span>Nenhuma reposição ainda</div>`:`<div class="empty"><span class="e">📦</span>Nada ainda</div>`}
  catch(e){if(el)el.innerHTML=`<div class="empty">${e.offline?'Sem sinal: histórico aparece quando conectar.':esc(e.message)}</div>`}}
-function repor(id){const p=P(id);
- sheet(`<h2>${esc(p.emoji)} Repor ${esc(p.nome)}</h2><p class="sub">Tem ${estoqueVisivel(p)} agora</p>
+let levPara='ponto';
+function levar(para){levPara=para||'ponto';const ida=levPara==='ponto';const saldo=p=>ida?depVisivel(p):estoqueVisivel(p);
+ sheet(`<h2>🚚 ${ida?'Levar para o ponto':'Voltar para o depósito'}</h2><p class="sub">Coloque só o que está indo. O resto deixe vazio.</p>
+ <div class="seg" style="margin-top:14px"><button class="${ida?'on':''}" onclick="levar('ponto')">🏠 → ⛱️ Levar</button><button class="${ida?'':'on'}" onclick="levar('deposito')">⛱️ → 🏠 Voltar</button></div>
+ <div class="card" style="margin-top:14px">${D.produtos.map(p=>`<div class="row"><span class="ic" style="background:var(--areia)">${esc(p.emoji)}</span><div class="x"><b>${esc(p.nome)}</b><small>tem ${saldo(p)} no ${ida?'depósito':'ponto'}</small></div><label class="f" style="width:92px"><input data-lev="${p.id}" type="number" min="1" inputmode="numeric" placeholder="0" aria-label="Quantidade de ${esc(p.nome)}"></label></div>`).join('')}</div>
+ <button class="btn full verde" style="margin-top:16px" onclick="acao(this,salvarLevar)">${ic('check')}${ida?'Levar':'Voltar'}</button>`)}
+function porTransf(produto_id,qtd,para,obs){FILA.push({tipo:'transf',body:{client_id:uuid(),produto_id,qtd,para,obs:obs||'',criado_em:new Date().toISOString()}})}
+async function salvarLevar(){const it=[...document.querySelectorAll('[data-lev]')].map(i=>[i.dataset.lev,parseInt(i.value)||0]).filter(x=>x[1]>0);if(!it.length)throw new Error('Coloque a quantidade de pelo menos um produto.');
+ const falta=it.filter(([id,q])=>q>(levPara==='ponto'?depVisivel(P(id)):estoqueVisivel(P(id))));
+ if(falta.length&&!confirm('No app tem menos do que isso de: '+falta.map(([id])=>P(id).nome).join(', ')+'. Lançar mesmo assim? A contagem fica negativa até você corrigir.'))return;
+ for(const [id,q] of it)porTransf(id,q,levPara);const n=it.reduce((s,x)=>s+x[1],0);salvar();closeM();render();toast(n+(levPara==='ponto'?' un. levadas para o ponto':' un. de volta no depósito'));sincronizar()}
+function repor(id){const p=P(id);escLocal='deposito';
+ sheet(`<h2>${esc(p.emoji)} Repor ${esc(p.nome)}</h2><p class="sub">Tem ${estoqueVisivel(p)} no ponto e ${depVisivel(p)} no depósito</p>
  <div class="f2" style="margin-top:16px"><label class="f">Quantos comprou?<input id="rq" type="number" inputmode="numeric"></label><label class="f">Pagou quanto (total)?<input id="rv" inputmode="decimal" placeholder="0,00"></label></div>
+ <p class="sub" style="margin:12px 0 6px">Onde vai guardar?</p>${segLocal()}
  <p class="sub" style="font-size:13px;margin-top:8px">O valor pago entra nas saídas e atualiza o custo de cada unidade.</p>
  <button class="btn full verde" style="margin-top:16px" onclick="acao(this,()=>salvarRepor('${id}'))">${ic('check')}Adicionar ao estoque</button>`);setTimeout(()=>$('rq').focus(),300)}
-async function salvarRepor(id){const q=parseInt($('rq').value);if(!(q>0))throw new Error('Quantos comprou?');await api('POST',`/produtos/${id}/repor`,{qtd:q,valor:num($('rv').value)});closeM();await atualizar();toast(`+${q} no estoque`)}
+async function salvarRepor(id){const q=parseInt($('rq').value);if(!(q>0))throw new Error('Quantos comprou?');await api('POST',`/produtos/${id}/repor`,{qtd:q,valor:num($('rv').value),local:escLocal});closeM();await atualizar();toast(`+${q} no ${LOCAL[escLocal][1].toLowerCase()}`)}
 function editP(id){const p=id?P(id):{emoji:'🥥',nome:'',preco:'',custo:'',estoque:0,estoque_min:5};const f=v=>String(v).replace('.',',');
  sheet(`<h2>${id?esc(p.emoji)+' '+esc(p.nome):'Novo produto'}</h2><p class="sub">Preço, custo e aviso de estoque</p>
  <div class="g" style="margin-top:16px"><div class="f2" style="grid-template-columns:80px 1fr"><label class="f">Ícone<input id="pe" value="${esc(p.emoji)}" maxlength="4" style="text-align:center;font-size:20px"></label><label class="f">Nome<input id="pn" value="${esc(p.nome)}"></label></div>
  <div class="f2"><label class="f">Vende por<input id="pv" inputmode="decimal" value="${f(p.preco)}"></label><label class="f">Custa (unid.)<input id="pc" inputmode="decimal" value="${f(p.custo)}"></label></div>
- <div class="f2"><label class="f">Estoque agora<input id="ps" type="number" inputmode="numeric" value="${id?estoqueVisivel(p):0}"></label><label class="f">Avisar com<input id="pm" type="number" inputmode="numeric" value="${p.estoque_min}"></label></div>
+ <div class="f2"><label class="f">⛱️ Tem no ponto<input id="ps" type="number" inputmode="numeric" value="${id?estoqueVisivel(p):0}"></label><label class="f">🏠 Tem no depósito<input id="pd" type="number" inputmode="numeric" value="${id?depVisivel(p):0}"></label></div>
+ <div class="f2"><label class="f">Avisar quando o ponto tiver<input id="pm" type="number" inputmode="numeric" value="${p.estoque_min}"></label></div>
  <button class="btn full" onclick="acao(this,()=>salvarP(${id?`'${id}'`:'null'}))">${ic('check')}Salvar</button>
  ${id?`<button class="btn out" style="color:var(--red)" onclick="acao(this,()=>removerP('${id}'))">Tirar produto da venda</button>`:''}</div>`)}
-async function salvarP(id){const body={emoji:$('pe').value.trim()||'🥥',nome:$('pn').value.trim(),preco:num($('pv').value),custo:num($('pc').value),estoque_min:parseInt($('pm').value)||0};const est=parseInt($('ps').value)||0;
+async function salvarP(id){const body={emoji:$('pe').value.trim()||'🥥',nome:$('pn').value.trim(),preco:num($('pv').value),custo:num($('pc').value),estoque_min:parseInt($('pm').value)||0};const est=parseInt($('ps').value)||0,dep=parseInt($('pd').value)||0;
  if(!body.nome)throw new Error('Coloque o nome');
- if(id){await api('PATCH',`/produtos/${id}`,body);if(est!==estoqueVisivel(P(id)))await api('POST',`/produtos/${id}/ajuste`,{estoque:est+(P(id).estoque-estoqueVisivel(P(id))),obs:'ajuste manual'})}
- else await api('POST','/produtos',{...body,estoque:est,ordem:D.produtos.length+1});
+ if(id){await api('PATCH',`/produtos/${id}`,body);if(est!==estoqueVisivel(P(id)))await api('POST',`/produtos/${id}/ajuste`,{estoque:est+(P(id).estoque-estoqueVisivel(P(id))),obs:'ajuste manual'});if(dep!==depVisivel(P(id)))await api('POST',`/produtos/${id}/ajuste`,{estoque:dep+(P(id).estoque_deposito-depVisivel(P(id))),local:'deposito',obs:'ajuste manual'})}
+ else{const n=await api('POST','/produtos',{...body,estoque:est,ordem:D.produtos.length+1});if(dep)await api('POST',`/produtos/${n.id}/ajuste`,{estoque:dep,local:'deposito',obs:'estoque inicial'})}
  closeM();await atualizar();toast('Salvo')}
 async function removerP(id){if(!confirm('Tirar este produto da tela de venda? O histórico continua.'))return;await api('DELETE',`/produtos/${id}`);closeM();await atualizar()}
 let gCat=GASTOS[0][1];
@@ -489,6 +512,7 @@ function config(){const dono=souDono();
  <div class="g" style="margin-top:16px">
  ${dono?`<label class="f">Nome do negócio<input id="cn" value="${esc(D.loja.nome)}"></label><label class="f">Seu ponto<input id="cp" value="${esc(D.loja.ponto)}" placeholder="Ex.: Praia de Itapuã, posto 3"></label>
  <button class="btn full" onclick="acao(this,async()=>{await api('PATCH','/loja',{nome:$('cn').value,ponto:$('cp').value});closeM();await atualizar();toast('Salvo')})">${ic('check')}Salvar</button>`:''}
+ <a class="btn out" style="text-decoration:none" href="/manual.html" target="_blank" rel="noopener">📖 Como usar (passo a passo)</a>
  <button class="btn out" onclick="trocarPin()">🔑 Trocar meu PIN</button>
  ${dono?`<button class="btn out" onclick="precos()">💲 Preços e custos dos produtos</button><button class="btn out" onclick="equipe()">👥 Ajudantes / vendedores</button><button class="btn out" onclick="exportar()">📊 Exportar (Excel / PDF)</button><button class="btn out" onclick="acao(this,baixarBackup)">💾 Baixar backup completo</button>`:''}
  <button class="btn out" style="color:var(--red)" onclick="sair()">Sair</button></div>`)}
@@ -530,10 +554,10 @@ async function montarTabelas(sel,de,ate){
  if(sel.includes('vendas')){const v=await pegaVendas();T.push({nome:'Vendas',cab:['Data','Hora','Itens','Pagamento','Situação','Cliente','Vendedor','Total'],lin:v.map(x=>[dataBR(x.criado_em),horaBR(x.criado_em),x.itens.map(i=>i.qtd+'x '+i.nome).join(', '),PAYS[x.pagamento].n,st[x.status],x.cliente||'',x.vendedor||'',x.total]),money:[7]})}
  if(sel.includes('itens')){const v=await pegaVendas();const lin=[];for(const x of v)if(x.status!=='cancelada')for(const i of x.itens)lin.push([dataBR(x.criado_em),horaBR(x.criado_em),i.nome,i.qtd,i.preco_unit,Math.round(i.qtd*i.preco_unit*100)/100,PAYS[x.pagamento].n]);T.push({nome:'Itens vendidos',cab:['Data','Hora','Produto','Qtd','Preço un.','Total','Pagamento'],lin,money:[4,5]})}
  if(sel.includes('gastos')){const g=(await api('GET','/gastos?'+q)).gastos;T.push({nome:'Gastos',cab:['Data','Hora','Categoria','Descrição','Quem','Valor'],lin:g.map(x=>[dataBR(x.criado_em),horaBR(x.criado_em),x.categoria,x.descricao||'',x.usuario||'',x.valor]),money:[5]})}
- if(sel.includes('estoque')){const p=await api('GET','/produtos');T.push({nome:'Estoque',cab:['Produto','Estoque','Avisar com','Preço','Custo','Valor em estoque (custo)'],lin:p.map(x=>[x.nome,x.estoque,x.estoque_min,x.preco,x.custo,Math.round(x.estoque*x.custo*100)/100]),money:[3,4,5]})}
+ if(sel.includes('estoque')){const p=await api('GET','/produtos');T.push({nome:'Estoque',cab:['Produto','No ponto','No depósito','Total','Avisar com','Preço','Custo','Valor em estoque (custo)'],lin:p.map(x=>[x.nome,x.estoque,x.estoque_deposito,x.estoque+x.estoque_deposito,x.estoque_min,x.preco,x.custo,Math.round((x.estoque+x.estoque_deposito)*x.custo*100)/100]),money:[5,6,7]})}
  if(sel.includes('avarias')){const a=(await api('GET','/avarias?'+q)).avarias;T.push({nome:'Avarias',cab:['Data','Hora','Produto','Qtd','Motivo','Quem','Custo perdido'],lin:a.map(x=>[dataBR(x.criado_em),horaBR(x.criado_em),x.produto,x.qtd,x.motivo||'',x.usuario||'',x.valor]),money:[6]})}
- if(sel.includes('movs')){const m=await api('GET','/estoque/movimentos?limite=200');const T2={venda:'Venda',reposicao:'Reposição',ajuste:'Ajuste',cancelamento:'Cancelamento',avaria:'Avaria'};const dentro=x=>{const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(x.criado_em));return d>=de&&d<=ate};
-  T.push({nome:'Movimentações',cab:['Data','Hora','Produto','Tipo','Qtd','Valor','Obs','Quem'],lin:m.filter(dentro).map(x=>[dataBR(x.criado_em),horaBR(x.criado_em),x.produto,T2[x.tipo],x.qtd,x.valor||'',x.obs||'',x.usuario||'']),money:[5]})}
+ if(sel.includes('movs')){const m=await api('GET','/estoque/movimentos?limite=200');const T2={venda:'Venda',reposicao:'Reposição',ajuste:'Ajuste',cancelamento:'Cancelamento',avaria:'Avaria',transferencia:'Transferência'};const dentro=x=>{const d=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo'}).format(new Date(x.criado_em));return d>=de&&d<=ate};
+  T.push({nome:'Movimentações',cab:['Data','Hora','Produto','Tipo','Local','Qtd','Valor','Obs','Quem'],lin:m.filter(dentro).map(x=>[dataBR(x.criado_em),horaBR(x.criado_em),x.produto,T2[x.tipo],x.tipo==='transferencia'?(x.local==='ponto'?'Depósito → Ponto':'Ponto → Depósito'):LOCAL[x.local][1],x.qtd,x.valor||'',x.obs||'',x.usuario||'']),money:[6]})}
  if(sel.includes('fiados')){const f=await api('GET','/fiados');T.push({nome:'Fiados',cab:['Data','Cliente','Itens','Valor'],lin:f.fiados.map(x=>[dataBR(x.criado_em),x.cliente,x.itens.map(i=>i.qtd+'x '+i.nome).join(', '),x.total]),money:[3]})}
  return T}
 async function gerarExport(fmt){
@@ -587,11 +611,11 @@ function interpretarFala(fala){
  let t=semAcento(fala).replace(/(\d)[.,](\d)/g,'$1#$2').replace(/[.,!?;:]+/g,' ').replace(/#/g,',').replace(/\s+/g,' ').trim();
  t=corrigirProdutos(numerosPorExtenso(t));
  const PAGRE='(?:no |na |em |de |com )?(?:pix|cartao|credito|debito|maquininha|dinheiro|especie|fiado(?: (?:pro|pra|para)(?: o| a)? (?:(?:seu|dona|sr|sra) [a-z]+|(?!(?:seu|dona|sr|sra)\\b)[a-z]+))?)';
- const partes=t.split(/(?=\b(?:vendi|vendeu|vendemos|vende|gastei|gastou|gastamos|paguei|pagou|comprei|comprou|compramos|repus|repor|repondo|chegou|chegaram|estragou|estragaram|quebrou|quebraram|perdi|perdeu|perdemos|venceu|venceram)\b)/)
+ const partes=t.split(/(?=\b(?:vendi|vendeu|vendemos|vende|gastei|gastou|gastamos|paguei|pagou|comprei|comprou|compramos|repus|repor|repondo|chegou|chegaram|estragou|estragaram|quebrou|quebraram|perdi|perdeu|perdemos|venceu|venceram|levei|levamos|guardei|devolvi)\b)/)
   .flatMap(c=>c.split(new RegExp('(?<=\\b'+PAGRE+'\\b)(?!\\s+(?:pro|pra|para)\\b)'))).map(s=>s.trim().replace(/^e\b\s*/,'')).filter(Boolean);
  const acoes=[];let ultimoVerbo='venda',pagPend=null;
  for(const parte of partes){
-  let tipo=/^(estrag|quebr|perd|venceu|venceram)/.test(parte)?'avaria':/^(gast|pagu|pago)/.test(parte)?'gasto':/^(compr|repus|repor|repondo|chegou|chegaram)/.test(parte)?'repor':/^vend/.test(parte)?'venda':ultimoVerbo;ultimoVerbo=tipo;
+  let tipo=/^(estrag|quebr|perd|venceu|venceram)/.test(parte)?'avaria':/^(lev(ei|amos)|guardei|devolvi)/.test(parte)?'transf':/^(gast|pagu|pago)/.test(parte)?'gasto':/^(compr|repus|repor|repondo|chegou|chegaram)/.test(parte)?'repor':/^vend/.test(parte)?'venda':ultimoVerbo;ultimoVerbo=tipo;
   const {achados,resto}=acharProdutos(parte);
   const valores=[...resto.matchAll(/(\d+(?:\.\d+)?)\s*(?:reais|real|conto|pila)?/g)].map(m=>+m[1]);
   let pagF=null;for(const [re,k] of PAG_VOZ)if(re.test(parte)){pagF=k;break}
@@ -600,6 +624,7 @@ function interpretarFala(fala){
    let cliente='';if(pag==='fiado'){const m=parte.match(/(?:pro|pra|para o|para a|para|do|da|o|a)\s+((?:seu|dona|sr|sra)?\s*[a-z]+)\s*(?:ficou|vai|fiado|$)/);if(m&&!/^(fiado|pix|dinheiro)$/.test(m[1].trim())){const orig=fala.split(/[^\p{L}]+/u);cliente=m[1].trim().split(/\s+/).map(x=>{const o=orig.find(y=>semAcento(y)===x)||x;return o[0].toUpperCase()+o.slice(1).toLowerCase()}).join(' ')}}
    acoes.push({tipo:'venda',itens:juntarItens(achados.map(a=>({produto_id:a.p.id,qtd:a.qtd}))),pagamento:pag,cliente,ok:true})}
   else if(tipo==='avaria'){const motivo=/^quebr/.test(parte)?'Quebrou':/^perd/.test(parte)?'Perdeu / sumiu':/^venc/.test(parte)?'Venceu':'Estragou';for(const a of achados)acoes.push({tipo:'avaria',produto_id:a.p.id,qtd:a.qtd,motivo,ok:true})}
+  else if(tipo==='transf'){for(const a of achados)acoes.push({tipo:'transf',produto_id:a.p.id,qtd:a.qtd,para:/^(guardei|devolvi)/.test(parte)||/(pro|para o|no) deposito/.test(parte)?'deposito':'ponto',ok:true})}
   else if(tipo==='repor'&&achados.length){for(const a of achados)acoes.push({tipo:'repor',produto_id:a.p.id,qtd:a.qtd,valor:achados.length===1&&valores.length?valores[valores.length-1]:0,ok:true})}
   else if((tipo==='gasto'||tipo==='repor')&&valores.length){let cat='Outros';for(const [re,c] of CAT_VOZ)if(re.test(parte)){cat=c;break}
    acoes.push({tipo:'gasto',categoria:cat,descricao:fala.length<200?'por voz':'',valor:valores[0],ok:true})}
@@ -607,7 +632,7 @@ function interpretarFala(fala){
  return acoes}
 let rec=null,falaTxt='',vozAcoes=[];
 function voz(){closeM();falaTxt='';const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
- sheet(`<h2>🎤 Falar o resumo</h2><p class="sub">Fale do jeito que conta pra alguém. Ex.: <i>"vendi 10 cocos e 5 águas de coco no pix, 3 polpas fiado pro Seu João, gastei 20 reais de gelo comprei 30 cocos por 60 reais e estragou 2 cocos"</i></p>
+ sheet(`<h2>🎤 Falar o resumo</h2><p class="sub">Fale do jeito que conta pra alguém. Ex.: <i>"vendi 10 cocos e 5 águas de coco no pix, 3 polpas fiado pro Seu João, gastei 20 reais de gelo comprei 30 cocos por 60 reais, levei 20 cocos pro ponto e estragou 2 cocos"</i></p>
  ${SR?`<button class="voz-bola" id="vozBtn" onclick="vozAlternar()">🎤</button><p class="sub" id="vozSt" style="text-align:center">Toque no microfone para começar</p>`:`<p class="aviso">Este navegador não aceita voz. Digite abaixo (ou use o microfone do teclado do celular).</p>`}
  <textarea class="voz-txt" id="vozTxt" rows="4" placeholder="O que você falar aparece aqui. Pode corrigir antes de continuar."></textarea>
  <button class="btn full verde" style="margin-top:14px" onclick="vozRevisar()">${ic('check')}Ver o que entendi</button>`)}
@@ -634,6 +659,7 @@ function desenharRevisao(fala){const nv=vozAcoes.filter(a=>a.tipo==='venda'&&a.o
   if(a.tipo==='venda')return`<div class="acao-v">${chk}<div><b>🛒 Venda · ${PAYS[a.pagamento].e} ${PAYS[a.pagamento].n}${a.cliente?' · '+esc(a.cliente):''}</b><small>${a.itens.map((i,j)=>`<input class="n" type="number" min="1" value="${i.qtd}" onchange="vozAcoes[${k}].itens[${j}].qtd=+this.value||1;desenharRevisao()" style="width:60px;display:inline-block">× ${esc(P(i.produto_id).nome)}`).join(' ')}</small>
    <select onchange="vozAcoes[${k}].pagamento=this.value;desenharRevisao()" style="margin-top:6px;padding:8px">${Object.entries(PAYS).map(([pk,pv])=>`<option value="${pk}" ${pk===a.pagamento?'selected':''}>${pv.n}</option>`).join('')}</select>${a.pagamento==='fiado'?`<input placeholder="Nome de quem deve" value="${esc(a.cliente)}" onchange="vozAcoes[${k}].cliente=this.value" style="margin-top:6px;padding:8px">`:''}${a.itens.length>1?`<button class="btn sm out" style="margin-top:6px" onclick="vozSeparar(${k})">✂️ Separar em ${a.itens.length} vendas</button>`:''}</div><div class="v">${R(a.itens.reduce((x,i)=>x+i.qtd*P(i.produto_id).preco,0))}</div></div>`;
   if(a.tipo==='repor')return`<div class="acao-v">${chk}<div><b>📦 Repor ${esc(P(a.produto_id).nome)}</b><small>quantidade <input class="n" type="number" min="1" value="${a.qtd}" onchange="vozAcoes[${k}].qtd=+this.value||1" style="width:70px;display:inline-block"> pagou <input class="n" inputmode="decimal" value="${String(a.valor).replace('.',',')}" onchange="vozAcoes[${k}].valor=num(this.value)" style="display:inline-block"></small></div><div></div></div>`;
+  if(a.tipo==='transf')return`<div class="acao-v">${chk}<div><b>🚚 ${a.para==='ponto'?'Levar para o ponto':'Voltar para o depósito'} · ${esc(P(a.produto_id).nome)}</b><small>quantidade <input class="n" type="number" min="1" value="${a.qtd}" onchange="vozAcoes[${k}].qtd=+this.value||1" style="width:70px;display:inline-block"></small></div><div></div></div>`;
   if(a.tipo==='avaria')return`<div class="acao-v">${chk}<div><b>⚠️ Avaria · ${esc(P(a.produto_id).nome)}</b><small>quantidade <input class="n" type="number" min="1" value="${a.qtd}" onchange="vozAcoes[${k}].qtd=+this.value||1" style="width:70px;display:inline-block"> ${esc(a.motivo)}</small></div><div></div></div>`;
   return`<div class="acao-v">${chk}<div><b>🧾 Gasto · ${esc(a.categoria)}</b><small><select onchange="vozAcoes[${k}].categoria=this.value" style="padding:8px;margin-top:4px">${GASTOS.map(([e,n])=>`<option ${n===a.categoria?'selected':''}>${n}</option>`).join('')}</select></small></div><input class="n" inputmode="decimal" value="${String(a.valor).replace('.',',')}" onchange="vozAcoes[${k}].valor=num(this.value)"></div>`}).join('')}</div>
  <p class="sub" style="margin-top:10px">Total em vendas: <b>${R(tot)}</b></p>
@@ -641,15 +667,16 @@ function desenharRevisao(fala){const nv=vozAcoes.filter(a=>a.tipo==='venda'&&a.o
  <button class="btn full out" style="margin-top:8px" onclick="voz()">Falar de novo</button>`)}
 async function vozLancar(){const sel=vozAcoes.filter(a=>a.ok);if(!sel.length)throw new Error('Nada marcado.');
  for(const a of sel)if(a.tipo==='venda'&&a.pagamento==='fiado'&&!String(a.cliente||'').trim())throw new Error('Coloque o nome de quem ficou devendo.');
- let nv=0,ng=0,nr=0,na=0;const agora=new Date().toISOString();
+ let nv=0,ng=0,nr=0,na=0,nt=0;const agora=new Date().toISOString();
  for(const a of sel){
   if(a.tipo==='venda'){const client_id=uuid();const total=Math.round(a.itens.reduce((x,i)=>x+i.qtd*P(i.produto_id).preco,0)*100)/100;
    FILA.push({tipo:'venda',total,body:{client_id,pagamento:a.pagamento,itens:a.itens,cliente:a.pagamento==='fiado'?a.cliente.trim():'',criado_em:agora},local:{client_id,criado_em:agora,total,pagamento:a.pagamento,status:a.pagamento==='fiado'?'fiado':'paga',cliente:a.cliente,itens:a.itens.map(i=>({...i,nome:P(i.produto_id).nome,emoji:P(i.produto_id).emoji}))}});nv++}
+  else if(a.tipo==='transf'){porTransf(a.produto_id,a.qtd,a.para,'por voz');nt++}
   else if(a.tipo==='avaria'){porAvaria(a.produto_id,a.qtd,a.motivo+' (por voz)');na++}
   else if(a.tipo==='gasto'){if(!(a.valor>0))continue;FILA.push({tipo:'gasto',body:{client_id:uuid(),categoria:a.categoria,descricao:'lançado por voz',valor:a.valor,criado_em:agora}});ng++}}
  salvar();
- for(const a of sel)if(a.tipo==='repor'){try{await api('POST',`/produtos/${a.produto_id}/repor`,{qtd:a.qtd,valor:a.valor||0,obs:'lançado por voz'});nr++}catch(e){alert('Reposição de '+P(a.produto_id).nome+' não foi salva: '+e.message)}}
- closeM();await sincronizar();toast('Lançado: '+[[nv,'venda(s)'],[ng,'gasto(s)'],[nr,'reposição(ões)'],[na,'avaria(s)']].filter(x=>x[0]).map(x=>x.join(' ')).join(', '))}
+ for(const a of sel)if(a.tipo==='repor'){try{await api('POST',`/produtos/${a.produto_id}/repor`,{qtd:a.qtd,valor:a.valor||0,local:'deposito',obs:'lançado por voz'});nr++}catch(e){alert('Reposição de '+P(a.produto_id).nome+' não foi salva: '+e.message)}}
+ closeM();await sincronizar();toast('Lançado: '+[[nv,'venda(s)'],[ng,'gasto(s)'],[nr,'reposição(ões)'],[na,'avaria(s)'],[nt,'transferência(s)']].filter(x=>x[0]).map(x=>x.join(' ')).join(', '))}
 aplicarVisao();
 if(token&&D){$('entry').style.display='none';render();sincronizar();atualizar()}else mostrarLogin();
 </script>
