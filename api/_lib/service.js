@@ -191,7 +191,7 @@ export async function listarMovimentos(user, q) {
   const params = [user.loja_id];
   let filtro = '';
   if (q.produto_id) { params.push(v.uuid(q.produto_id, 'Produto')); filtro = `and m.produto_id = $${params.length}`; }
-  if (q.tipo) { params.push(v.oneOf(q.tipo, 'Tipo', ['venda', 'reposicao', 'ajuste', 'cancelamento'])); filtro += ` and m.tipo = $${params.length}`; }
+  if (q.tipo) { params.push(v.oneOf(q.tipo, 'Tipo', ['venda', 'reposicao', 'ajuste', 'cancelamento', 'avaria'])); filtro += ` and m.tipo = $${params.length}`; }
   const limite = v.int(q.limite, 'Limite', { min: 1, max: 200, def: 50 });
   const { rows } = await query(
     `select m.id, m.tipo, m.qtd, m.valor, m.obs, m.criado_em, m.venda_id, p.id as produto_id, p.nome as produto, p.emoji, u.nome as usuario
@@ -363,11 +363,52 @@ export async function removerGasto(user, id) {
   return { ok: true };
 }
 
+/* ======================= AVARIAS (estragou, quebrou, perdeu) ======================= */
+const COLS_AVARIA = `m.id, m.client_id, -m.qtd as qtd, m.valor, m.obs as motivo, m.criado_em, p.id as produto_id, p.nome as produto, p.emoji, u.nome as usuario
+       from movimentos_estoque m join produtos p on p.id = m.produto_id left join usuarios u on u.id = m.usuario_id`;
+export async function criarAvaria(user, body) {
+  const clientId = v.uuid(body.client_id, 'client_id');
+  const produtoId = v.uuid(body.produto_id, 'Produto');
+  const qtd = v.int(body.qtd, 'Quantidade', { min: 1, max: 100000 });
+  const motivo = v.str(body.motivo, 'Motivo', { max: 120, def: '' });
+  const quando = momentoCliente(body.criado_em);
+  return tx(async c => {
+    const { rows: [p] } = await c.query('select id, custo from produtos where id = $1 and loja_id = $2 and ativo for update', [produtoId, user.loja_id]);
+    if (!p) throw notFound('Produto não encontrado');
+    // valor = custo perdido, congelado no momento da avaria
+    const ins = await c.query(
+      `insert into movimentos_estoque (loja_id, produto_id, usuario_id, tipo, qtd, valor, obs, client_id, criado_em)
+       values ($1,$2,$3,'avaria',$4,$5,$6,$7,coalesce($8, now()))
+       on conflict (loja_id, client_id) where client_id is not null do nothing returning id`,
+      [user.loja_id, produtoId, user.id, -qtd, Math.round(qtd * p.custo * 100) / 100, motivo, clientId, quando]);
+    if (ins.rows[0]) await c.query('update produtos set estoque = estoque - $2, atualizado_em = now() where id = $1', [produtoId, qtd]);
+    const { rows } = await c.query(`select ${COLS_AVARIA} where m.loja_id = $1 and m.client_id = $2`, [user.loja_id, clientId]);
+    return { ...rows[0], repetida: !ins.rows[0] };
+  });
+}
+export async function listarAvarias(user, q) {
+  const { de, ate } = periodo(q);
+  const { rows } = await query(
+    `select ${COLS_AVARIA} where m.loja_id = $1 and m.tipo = 'avaria' and ${noPeriodo('m.criado_em', 2, 3)} order by m.criado_em desc limit 500`, [user.loja_id, de, ate]);
+  return { de, ate, avarias: rows };
+}
+export async function removerAvaria(user, id) {
+  id = v.uuid(id, 'Avaria');
+  return tx(async c => {
+    const { rows: [m] } = await c.query(`select usuario_id, produto_id, qtd from movimentos_estoque where id = $1 and loja_id = $2 and tipo = 'avaria' for update`, [id, user.loja_id]);
+    if (!m) throw notFound('Avaria não encontrada');
+    if (user.papel !== 'dono' && m.usuario_id !== user.id) throw forbidden('Só o dono apaga avaria de outra pessoa');
+    await c.query('delete from movimentos_estoque where id = $1', [id]);
+    await c.query('update produtos set estoque = estoque - $2, atualizado_em = now() where id = $1', [m.produto_id, m.qtd]); // qtd é negativa: o estoque volta
+    return { ok: true };
+  });
+}
+
 /* ======================= RESUMO ======================= */
 export async function resumo(user, q) {
   const { de, ate } = periodo(q);
   const P = [user.loja_id, de, ate];
-  const [vendas, produtos, pagamentos, gastos, repos, quitados, dias, aReceber] = await Promise.all([
+  const [vendas, produtos, pagamentos, gastos, repos, quitados, dias, aReceber, avar] = await Promise.all([
     query(`select count(*)::int as vendas, coalesce(sum(total),0) as faturamento,
                   coalesce(sum(total) filter (where status = 'paga' and pagamento <> 'fiado'),0) as recebido_na_hora,
                   coalesce(sum(total) filter (where status = 'fiado'),0) as fiado_aberto,
@@ -393,6 +434,8 @@ export async function resumo(user, q) {
     query(`select to_char((criado_em at time zone '${TZ}')::date, 'YYYY-MM-DD') as dia, count(*)::int as vendas, sum(total) as valor
              from vendas v where loja_id = $1 and status <> 'cancelada' and ${noPeriodo('v.criado_em', 2, 3)} group by 1 order by 1`, P),
     query(`select coalesce(sum(total),0) as valor, count(*)::int as qtd from vendas where loja_id = $1 and status = 'fiado'`, [user.loja_id]),
+    query(`select coalesce(sum(valor),0) as valor, coalesce(-sum(qtd),0)::int as qtd from movimentos_estoque m
+            where loja_id = $1 and tipo = 'avaria' and ${noPeriodo('m.criado_em', 2, 3)}`, P),
   ]);
   const vd = vendas.rows[0];
   const totalGastos = gastos.rows.reduce((a, g) => a + g.valor, 0);
@@ -407,7 +450,8 @@ export async function resumo(user, q) {
     ticket_medio: vd.vendas ? r2(vd.faturamento / vd.vendas) : 0,
     custo_mercadoria: r2(vd.custo),
     gastos: r2(totalGastos),
-    lucro: r2(vd.faturamento - vd.custo - totalGastos),           // venda - custo do que saiu - despesas
+    lucro: r2(vd.faturamento - vd.custo - totalGastos - avar.rows[0].valor), // venda - custo do que saiu - despesas - avarias
+    avarias: avar.rows[0],
     reposicao: { valor: reposicao, qtd: repos.rows[0].qtd },
     recebido: r2(recebido),                                       // dinheiro que de fato entrou
     fiado_quitado: quitados.rows[0].valor,

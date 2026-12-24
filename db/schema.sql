@@ -94,12 +94,14 @@ create table if not exists movimentos_estoque (
   loja_id     uuid not null references lojas(id) on delete cascade,
   produto_id  uuid not null references produtos(id) on delete cascade,
   usuario_id  uuid references usuarios(id) on delete set null,
-  tipo        text not null check (tipo in ('venda','reposicao','ajuste','cancelamento')),
+  tipo        text not null check (tipo in ('venda','reposicao','ajuste','cancelamento','avaria')),
   qtd         int not null check (qtd <> 0),             -- negativo = saída
-  valor       numeric(12,2) not null default 0 check (valor >= 0),  -- valor pago na reposição
+  valor       numeric(12,2) not null default 0 check (valor >= 0),  -- valor pago na reposição ou custo perdido na avaria
+  client_id   uuid,                                      -- só avarias: torna o envio idempotente (fila offline)
   venda_id    uuid references vendas(id) on delete cascade,
   obs         text not null default '' check (length(obs) <= 120),
   criado_em   timestamptz not null default now()
 );
 create index if not exists mov_loja_data_idx on movimentos_estoque (loja_id, criado_em desc);
 create index if not exists mov_produto_idx on movimentos_estoque (produto_id);
+create unique index if not exists mov_client_idx on movimentos_estoque (loja_id, client_id) where client_id is not null;

@@ -38,6 +38,10 @@ const routes = [
   ['POST',   '/gastos',                    ({ user, body }) => s.criarGasto(user, body)],
   ['DELETE', '/gastos/:id',                ({ user, params }) => s.removerGasto(user, params.id)],
 
+  ['GET',    '/avarias',                   ({ user, q }) => s.listarAvarias(user, q)],
+  ['POST',   '/avarias',                   ({ user, body }) => s.criarAvaria(user, body)],
+  ['DELETE', '/avarias/:id',               ({ user, params }) => s.removerAvaria(user, params.id)],
+
   ['GET',    '/resumo',                    ({ user, q }) => s.resumo(user, q)],
   ['GET',    '/export',                    ({ user }) => s.exportar(user)],
 ].map(([method, pattern, fn, auth = true]) => {

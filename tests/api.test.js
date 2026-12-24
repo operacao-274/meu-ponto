@@ -140,6 +140,25 @@ test('resumo do dia bate com as operações', async () => {
   assert.equal(r.a_receber.valor, 0);
 });
 
+test('avarias: baixa o estoque uma vez só, desconta do lucro e apagar desfaz', async () => {
+  const est = async () => (await call('GET', '/produtos')).body.find(p => p.nome === 'Coco').estoque;
+  const antes = await est(), r0 = (await call('GET', '/resumo?periodo=hoje')).body, coco = (await call('GET', '/produtos')).body.find(p => p.nome === 'Coco');
+  const corpo = { client_id: uuid(), produto_id: coco.id, qtd: 3, motivo: 'Estragou' };
+  const a = await call('POST', '/avarias', corpo);
+  assert.equal(a.status, 201, JSON.stringify(a.body));
+  assert.equal((await call('POST', '/avarias', corpo)).status, 200); // reenvio da fila offline
+  assert.equal(await est(), antes - 3);
+  const r1 = (await call('GET', '/resumo?periodo=hoje')).body, custo = Math.round(3 * coco.custo * 100) / 100;
+  assert.deepEqual(r1.avarias, { valor: custo, qtd: 3 });
+  assert.equal(r1.lucro, Math.round((r0.lucro - custo) * 100) / 100);
+  assert.equal(r1.sobrou_no_bolso, r0.sobrou_no_bolso); // o dinheiro já saiu na compra
+  assert.equal((await call('GET', '/avarias?periodo=hoje')).body.avarias[0].qtd, 3);
+  assert.equal((await call('POST', '/avarias', { ...corpo, client_id: uuid(), qtd: 0 })).status, 400);
+  assert.equal((await call('DELETE', '/avarias/' + a.body.id)).status, 200);
+  assert.equal(await est(), antes);
+  assert.equal((await call('GET', '/resumo?periodo=hoje')).body.lucro, r0.lucro);
+});
+
 test('vendedor: não altera preço nem vê usuários; dono cria vendedor', async () => {
   const u = await call('POST', '/usuarios', { nome: 'Ajudante', login: 'ajudante', pin: '4321' });
   assert.equal(u.status, 201);
